@@ -8,9 +8,9 @@ import { formatWhatsAppReply } from '../lib/replies.js';
 export const whatsappRouter = Router();
 
 const HELP_TEXT =
-  '👋 AWAS di sini!\n\n' +
-  'Terima mesej yang anda rasa mencurigakan? Hantar terus mesej itu (atau screenshot) ke nombor ini.\n\n' +
-  'AWAS akan semak dan balas dalam beberapa saat — sama ada ia scam atau tidak.';
+  '👋 Hi, AWAS here!\n\n' +
+  'Received a message that feels suspicious? Just forward it (or a screenshot) to this number.\n\n' +
+  'AWAS will check it and reply within seconds — whether it is a scam or not.';
 
 whatsappRouter.post('/webhook/whatsapp', async (req, res) => {
   const from = req.body.From ?? '';
@@ -38,7 +38,7 @@ whatsappRouter.post('/webhook/whatsapp', async (req, res) => {
     sendTwiml(res, formatWhatsAppReply(result));
   } catch (err) {
     console.error('whatsapp webhook error:', err.message);
-    sendTwiml(res, 'Maaf, AWAS ada masalah sekarang. Cuba hantar semula nanti. 🙏');
+    sendTwiml(res, 'Sorry, AWAS is having a problem right now. Please try again later. 🙏');
   }
 });
 

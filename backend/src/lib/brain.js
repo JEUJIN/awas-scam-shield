@@ -1,6 +1,7 @@
 // The brain of AWAS: calls ILMU-GLM-5.3 to judge whether a message is a scam.
 // Falls back to a clearly-marked MOCK verdict when no ILMU_API_KEY is set,
 // so the whole pipeline is testable before the key is dropped into .env.
+// Reply language is English by default (Malay support planned post-build-week).
 
 const ILMU_MODEL = 'ilmu-glm-5.3';
 
@@ -30,8 +31,8 @@ Return STRICT JSON only, no markdown, no extra text:
   "risk_level": "RED" | "YELLOW" | "GREEN",
   "scam_type": "<short-kebab-case-tag or null>",
   "confidence": 0.0-1.0,
-  "explanation": "<2-3 short sentences in SIMPLE BAHASA MALAYSIA, warm tone, for an elderly person. Explain WHY it looks like a scam: e.g. 'Bank tidak akan minta nombor TAC melalui WhatsApp.'>",
-  "advice": "<one short action in simple BM, e.g. 'Jangan bayar. Jangan klik pautan. Bagitahu keluarga anda dulu.'>"
+  "explanation": "<2-3 short sentences in SIMPLE ENGLISH, warm tone, for an elderly person. Explain WHY it looks like a scam: e.g. 'Banks never ask for your TAC code through WhatsApp.'>",
+  "advice": "<one short action in simple English, e.g. 'Do not pay. Do not click the link. Tell your family first.'>"
 }`;
 
 export async function analyzeMessage({ text, imageDataUrl = null }) {
@@ -83,7 +84,7 @@ function normalizeVerdict(v) {
     scam_type: v.scam_type ?? null,
     confidence: Math.min(Math.max(Number(v.confidence) || 0.5, 0), 1),
     explanation: v.explanation ?? '',
-    advice: v.advice ?? 'Jangan bayar apa-apa. Bagitahu keluarga anda dulu.',
+    advice: v.advice ?? 'Do not pay anything. Tell your family first.',
   };
 }
 
@@ -117,18 +118,18 @@ function mockAnalyze(text) {
         : /menang|hadiah|lucky/.test(t)
           ? 'prize-scam'
           : 'urgency-scam';
-    explanation = '[MOK] Mesej ini ada tanda-tanda scam: ia minta tindakan segera, wang, atau maklumat peribadi. Pihak berkuasa dan bank tidak akan minta pembayaran atau kod TAC melalui WhatsApp.';
-    advice = '[MOK] Jangan bayar. Jangan klik pautan. Bagitahu keluarga anda dulu.';
+    explanation = '[MOCK] This message shows scam warning signs: it asks for urgent action, money, or personal details. Authorities and banks never ask for payments or TAC codes through WhatsApp.';
+    advice = '[MOCK] Do not pay. Do not click the link. Tell your family first.';
   } else if (isFamily) {
     verdict = 'SAFE';
     risk_level = 'GREEN';
-    explanation = '[MOK] Mesej ini nampak seperti mesej keluarga biasa. Tiada tanda scam dikesan.';
-    advice = '[MOK] Selamat digunakan. Kalau ragu-ragu, tanya keluarga dulu.';
+    explanation = '[MOCK] This looks like a normal family message. No scam signs detected.';
+    advice = '[MOCK] Looks safe. If unsure, ask your family first.';
   } else {
     verdict = 'UNCLEAR';
     risk_level = 'YELLOW';
-    explanation = '[MOK] Mesej ini tidak jelas. AWAS tidak dapat pastikan. Baik berhati-hati.';
-    advice = '[MOK] Jangan bayar apa-apa dulu. Bagitahu keluarga anda untuk semak sama-sama.';
+    explanation = '[MOCK] This message is not clear enough to judge. Better to be careful.';
+    advice = '[MOCK] Do not pay anything yet. Show it to your family to check together.';
   }
 
   return {

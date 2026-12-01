@@ -40,8 +40,8 @@ export async function processIncomingMessage({ platform, sender, text, imageData
       risk_level: 'YELLOW',
       scam_type: null,
       confidence: 0.3,
-      explanation: 'Maaf, AWAS tidak dapat semak mesej ini sekarang.',
-      advice: 'Jangan bayar apa-apa dulu. Semak dengan keluarga anda.',
+      explanation: 'Sorry, AWAS could not check this message right now.',
+      advice: 'Do not pay anything yet. Check with your family.',
     };
   }
 

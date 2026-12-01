@@ -8,15 +8,15 @@ const EMOJI = {
 };
 
 const HEADER = {
-  SCAM: 'BAHAYA — KEMUNGKINAN BESAR SCAM',
-  SUSPICIOUS: 'AMARAN — MUNGKIN SCAM',
-  SAFE: 'Nampak selamat',
-  UNCLEAR: 'Tidak pasti',
+  SCAM: 'DANGER — VERY LIKELY A SCAM',
+  SUSPICIOUS: 'WARNING — POSSIBLE SCAM',
+  SAFE: 'Looks safe',
+  UNCLEAR: 'Not sure',
 };
 
 export function formatWhatsAppReply(result) {
   const emoji = EMOJI[result.verdict] ?? '❓';
-  const header = HEADER[result.verdict] ?? 'Tidak pasti';
+  const header = HEADER[result.verdict] ?? 'Not sure';
 
   const lines = [
     `${emoji} ${header}`,
@@ -27,9 +27,9 @@ export function formatWhatsAppReply(result) {
   ];
 
   if (process.env.ILMU_API_KEY) {
-    lines.push('', '_AWAS — Disemak oleh AI. Kalau ragu-ragu, tanya keluarga dulu._');
+    lines.push('', '_AWAS — Checked by AI. If unsure, ask your family first._');
   } else {
-    lines.push('', '_[MOK AI] Masukkan ILMU_API_KEY dalam .env untuk semakan sebenar._');
+    lines.push('', '_[MOCK AI] Set ILMU_API_KEY in .env for real checking._');
   }
 
   return lines.join('\n');
