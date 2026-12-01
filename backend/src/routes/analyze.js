@@ -1,18 +1,24 @@
 import { Router } from 'express';
 import { analyzeMessage } from '../lib/brain.js';
 import { insertMessage, updateVerdict } from '../lib/db.js';
+import { fetchImageAsDataUrl } from '../lib/media.js';
 
 // Platform-agnostic core: any adapter (WhatsApp, Telegram, ...) calls this.
 export const analyzeRouter = Router();
 
 analyzeRouter.post('/analyze', async (req, res) => {
   try {
-    const { text, image_data_url } = req.body ?? {};
-    if (!text && !image_data_url) {
-      return res.status(400).json({ error: 'Provide "text" and/or "image_data_url".' });
+    const { text, image_data_url, image_url } = req.body ?? {};
+    if (!text && !image_data_url && !image_url) {
+      return res.status(400).json({ error: 'Provide "text" and/or "image_data_url"/"image_url".' });
     }
 
-    const result = await analyzeMessage({ text, imageDataUrl: image_data_url ?? null });
+    let imageDataUrl = image_data_url ?? null;
+    if (!imageDataUrl && image_url) {
+      imageDataUrl = await fetchImageAsDataUrl(image_url);
+    }
+
+    const result = await analyzeMessage({ text, imageDataUrl });
     res.json(result);
   } catch (err) {
     console.error('analyze error:', err.message);

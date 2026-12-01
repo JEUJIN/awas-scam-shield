@@ -94,17 +94,27 @@ function mockAnalyze(text) {
   const t = (text ?? '').toLowerCase();
   const red = [
     /tacs?\b|otp|kod pengesahan|one[- ]time password/,
-    /akaun (anda )?(dibekukan|disekat|disuspend)/,
-    /denda|saman|warrant|polis|pdrm|lhdn|jkr\b|jpj/,
-    /bayar segera|segera|tunggu lambat|sebelum .*(?:petang|malam|jam)/,
-    /menang|hadiah|lucky draw|bonus|claim now|klik pautan|klik link|bit\.ly|tinyurl/,
-    /pinjaman|modal sikit|kerja sambilan|like video/,
+    /akaun (anda )?(dibekukan|disekat|disuspend|deactivat)/,
+    /denda|saman|warrant|polis|pdrm|lhdn|jkr\b|jpj|kastam/,
+    /bayar segera|segera|tunggu lambat|sebelum .*(?:petang|malam|jam)|dalam \d+ (jam|hari)/,
+    /menang|hadiah|lucky draw|bonus|claim|klik pautan|klik link|bit\.ly|tinyurl|\.(xyz|online|info|club)\b|http/,
+    /pinjaman|modal|kerja sambilan|like video|part[- ]?time job/,
     /bank (officer|pegawai|negara|islam|rakyat|simpanan|maybank|cimb|ambank|hsbc|ocbc)/,
     /transfer (sekarang|ke akaun|rm|wang)/,
-    /nombor akaun|no akaun|atm|kad pengenalan|ic number/,
+    /nombor akaun|no akaun|atm|kad pengenalan|ic number|verify your identity/,
+    // mule account / easy-money recruitment
+    /pinjam(kan)? (akaun|bank)|komisen|mule|no risk.*legal|untung mudah|duit mudah/,
+    // investment / guaranteed returns
+    /guarantee|pulangan|pelaburan|trading platform| untung \d+|dapat rm\d+.*(seminggu|sehari|sebulan)/,
+    // love scam openers
+    /\bdear\b|my love|special connection|offshore project|widow(er)?\b|engineer from (london|us|uk)/,
   ];
   const isRed = red.some((re) => re.test(t));
-  const isFamily = /mak|ayah|nak|tok|wan|nenek|salam|assalam|jumaat|solat|makan|kuih|nasi|rumah|cucu/.test(t);
+  const isBenign =
+    /mak|ayah|nak|tok|wan|nenek|salam|assalam|jumaat|solat|makan|kuih|nasi|rumah|cucu/.test(t) ||
+    /meeting|reminder|appointment|team|office|class|assignment|schedule|reservation/.test(t) ||
+    /delivered|order|shopee|lazada|tracking|parcel .* (sudah|has)/.test(t) ||
+    /futsal|badminton|makan angin|penang|sabtu|esok|jumpa/.test(t);
 
   let verdict, risk_level, explanation, advice, scam_type = null;
 
@@ -120,10 +130,10 @@ function mockAnalyze(text) {
           : 'urgency-scam';
     explanation = '[MOCK] This message shows scam warning signs: it asks for urgent action, money, or personal details. Authorities and banks never ask for payments or TAC codes through WhatsApp.';
     advice = '[MOCK] Do not pay. Do not click the link. Tell your family first.';
-  } else if (isFamily) {
+  } else if (isBenign && !isRed) {
     verdict = 'SAFE';
     risk_level = 'GREEN';
-    explanation = '[MOCK] This looks like a normal family message. No scam signs detected.';
+    explanation = '[MOCK] This looks like a normal personal message. No scam signs detected.';
     advice = '[MOCK] Looks safe. If unsure, ask your family first.';
   } else {
     verdict = 'UNCLEAR';
@@ -136,7 +146,7 @@ function mockAnalyze(text) {
     verdict,
     risk_level,
     scam_type,
-    confidence: isRed || isFamily ? 0.6 : 0.3,
+    confidence: isRed || isBenign ? 0.6 : 0.3,
     explanation,
     advice,
   };

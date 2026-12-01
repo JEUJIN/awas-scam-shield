@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { processIncomingMessage } from '../routes/analyze.js';
 import { formatWhatsAppReply } from '../lib/replies.js';
+import { fetchImageAsDataUrl } from '../lib/media.js';
 
 // Twilio WhatsApp webhook adapter.
 // Twilio POSTs form-encoded fields: From, Body, NumMedia, MediaUrl0...
+// Media URLs require Twilio request authentication to download.
 // We reply with TwiML so Twilio sends the response as the WhatsApp reply.
 export const whatsappRouter = Router();
 
@@ -28,11 +30,26 @@ whatsappRouter.post('/webhook/whatsapp', async (req, res) => {
   }
 
   try {
+    // Download forwarded screenshots with Twilio auth so the vision
+    // pipeline can read them (skipped in mock mode — no key configured).
+    let imageDataUrl = null;
+    if (mediaUrl && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
+      try {
+        imageDataUrl = await fetchImageAsDataUrl(mediaUrl, {
+          Authorization: `Basic ${Buffer.from(
+            `${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`
+          ).toString('base64')}`,
+        });
+      } catch (err) {
+        console.error('media download failed:', err.message);
+      }
+    }
+
     const result = await processIncomingMessage({
       platform: 'whatsapp',
       sender: from,
       text: body || null,
-      imageDataUrl: null, // wired to vision pipeline when ILMU key is set
+      imageDataUrl,
       imagePath: mediaUrl,
     });
     sendTwiml(res, formatWhatsAppReply(result));

@@ -45,10 +45,19 @@ async function pollLoop(token, offset) {
 
 async function handleUpdate(token, update) {
   const msg = update.message;
-  if (!msg?.text) return; // photos arrive via a different flow — v2
+  if (!msg) return;
 
   const chatId = msg.chat.id;
-  const text = msg.text.trim();
+  const text = (msg.text ?? msg.caption ?? '').trim();
+
+  // Photo message — download the largest size for the vision pipeline
+  let imageDataUrl = null;
+  if (msg.photo?.length) {
+    const fileId = msg.photo[msg.photo.length - 1].file_id;
+    imageDataUrl = await downloadTelegramPhoto(token, fileId);
+  }
+
+  if (!text && !imageDataUrl) return;
 
   if (/^(\/start|\/help|hi|hello|hai|help|start)$/i.test(text)) {
     return sendMessage(token, chatId, helpText());
@@ -57,11 +66,23 @@ async function handleUpdate(token, update) {
   const result = await processIncomingMessage({
     platform: 'telegram',
     sender: String(chatId),
-    text,
-    imageDataUrl: null,
+    text: text || null,
+    imageDataUrl,
   });
 
   await sendMessage(token, chatId, formatWhatsAppReply(result));
+}
+
+async function downloadTelegramPhoto(token, fileId) {
+  const res = await fetch(`${TELEGRAM_API}/bot${token}/getFile?file_id=${fileId}`);
+  if (!res.ok) throw new Error(`getFile ${res.status}`);
+  const { result } = await res.json();
+  const filePath = result.file_path;
+  const img = await fetch(`${TELEGRAM_API}/file/bot${token}/${filePath}`);
+  if (!img.ok) throw new Error(`photo download ${img.status}`);
+  const contentType = img.headers.get('content-type') ?? 'image/jpeg';
+  const buf = Buffer.from(await img.arrayBuffer());
+  return `data:${contentType};base64,${buf.toString('base64')}`;
 }
 
 async function sendMessage(token, chatId, text) {
