@@ -19,6 +19,21 @@ analyzeRouter.post('/analyze', async (req, res) => {
     }
 
     const result = await analyzeMessage({ text, imageDataUrl });
+
+    // Log web checks too (attempts via web vs bots), including their verdict
+    try {
+      const id = insertMessage({
+        platform: 'web',
+        sender: null,
+        content_type: imageDataUrl ? 'image' : 'text',
+        content: text,
+        image_path: null,
+      });
+      updateVerdict(id, result);
+    } catch (e) {
+      console.error('web log failed:', e.message);
+    }
+
     res.json(result);
   } catch (err) {
     console.error('analyze error:', err.message);

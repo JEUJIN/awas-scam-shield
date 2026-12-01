@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import MessageCard from './MessageCard.jsx'
 import VerdictChart from './VerdictChart.jsx'
 import AccuracyPanel from './AccuracyPanel.jsx'
@@ -77,6 +78,13 @@ function App() {
                 AI: {aiMode === 'mock' ? 'mock mode' : aiMode}
               </span>
             )}
+            <Link
+              to="/admin"
+              title="Admin"
+              className="ml-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+            >
+              🔐 Admin
+            </Link>
           </div>
         </div>
       </header>

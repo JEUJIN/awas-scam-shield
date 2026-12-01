@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { analyzeRouter } from './routes/analyze.js';
+import { adminRouter } from './routes/admin.js';
 import { whatsappRouter } from './adapters/whatsapp.js';
 import { startTelegramBot } from './adapters/telegram.js';
 import { listMessages } from './lib/db.js';
@@ -22,6 +23,7 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/', analyzeRouter);
+app.use('/', adminRouter);
 
 // Dashboard data endpoint
 app.get('/api/messages', (req, res) => {
