@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { analyzeRouter } from './routes/analyze.js';
 import { whatsappRouter } from './adapters/whatsapp.js';
+import { startTelegramBot } from './adapters/telegram.js';
 import { listMessages } from './lib/db.js';
 
 const app = express();
@@ -32,4 +33,5 @@ app.use('/', whatsappRouter);
 app.listen(PORT, () => {
   console.log(`AWAS backend running on http://localhost:${PORT}`);
   console.log(`AI mode: ${process.env.ILMU_API_KEY ? 'ILMU-GLM-5.3' : 'MOCK (set ILMU_API_KEY in .env)'}`);
+  startTelegramBot();
 });
