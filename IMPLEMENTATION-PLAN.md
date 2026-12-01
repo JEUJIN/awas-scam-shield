@@ -57,6 +57,67 @@ Elderly Malaysians (like my grandmother) receive scam messages daily across What
 
 ---
 
+## 2b. Decision Architecture — the three-layer brain (final, locked)
+
+The verdict engine is three layers merged conservatively. Each layer has a *different power level*:
+
+### Layer 1 — Known-Threat Lookup (override power)
+- Extracts **identifiers** from the message: URLs/domains, bank account numbers, phone numbers.
+- Checks them against a **local SQLite snapshot** of authority lists (SC Investor Alert List, Semak Mule data captured once with source + date cited; BNM alert list).
+- **Hit → instant RED**, no AI needed, with cited evidence ("This account appears on PDRM's Semak Mule list").
+- **Miss → means nothing.** Never contributes toward SAFE — scammers use fresh accounts not yet reported.
+- **Live scraping is best-effort only**, never a dependency; the snapshot works offline.
+- Rule: **Layer 1 may only escalate, never clear.**
+
+### Layer 2 — Pattern Detectors (escalation/veto power)
+- The regex rules restructured from "binary decision" into **evidence signals**: each fired rule contributes a signal + human-readable reason ("asks for TAC code", "urgency: pay before 5pm", "contains a link").
+- **Cannot produce SAFE.** Can only push the verdict **up**: SAFE→YELLOW, YELLOW→RED.
+- Strong signals (OTP/TAC request, transfer request, payment link): 2+ strong = escalate one level; 1 strong = floor at YELLOW.
+- Weak signals (urgency words, prize words, URL presence) accumulate as supporting evidence.
+- Its reasons are reused in the user-facing explanation — evidence sells the verdict better than a confidence number.
+
+### Layer 3 — ILMU-GLM-5.3 (the brain, the decider)
+- The **only layer that can produce GREEN/SAFE** — the sole path to safety, because it is the only layer that understands context, tone, and intent.
+- Handles what lists and patterns can't: novel wording, mixed BM/English, "anak darurat" phrasing, genuine family messages.
+- Proposes the verdict; Layers 1–2 may escalate upward but never downgrade.
+- If the API is unavailable → the system **degrades to warning mode**: no GREEN is ever issued, worst case YELLOW/UNCLEAR with "check with family" advice. Never permissive.
+
+### Merge logic (order of operations)
+```
+1. Layer 1 hit on any identifier            → RED (cited evidence), done.
+2. Run Layer 3 (AI) → proposed verdict.
+3. Apply Layer 2 escalation:
+   - 2+ strong signals  → escalate one level (SAFE→YELLOW, YELLOW→RED)
+   - 1 strong signal    → floor at YELLOW
+   - clean              → proposal stands
+4. GREEN only if: AI said SAFE AND zero L1 hits AND zero L2 signals.
+5. Mock mode (no key): layers 1–2 still run; verdicts capped at YELLOW;
+   clearly labeled [MOCK].
+```
+
+### Non-negotiable invariants (the safety contract)
+1. **AI is the only path to SAFE** — no rule, list, or pattern can clear a message.
+2. **Layers only escalate upward** — evidence can never push toward danger-free.
+3. **When unsure → YELLOW** + "check with family" advice.
+4. **Conservative under uncertainty** — the cost of missing a scam is far higher than a false alarm.
+5. **Evidence is always displayed** — the reply shows *why*, not just the verdict.
+6. **Local snapshot, no live dependencies** for Layer 1 data.
+7. **Mock mode never certifies safety** — degrades to warning mode, never blocks the product.
+
+### Why this architecture
+- Works *today* without the API key (L1+L2 catch the known top-13 scam patterns — the 23-message suite proves it).
+- Becomes fully intelligent the moment the key drops in — zero code changes.
+- Verifiable government evidence + explainable signals + frontier AI = the strongest architecture story for judges.
+- Keeps API token usage low on obvious scams without ever trusting absence-of-evidence as safety.
+
+### Explicitly rejected alternatives
+- **Training an ML model** — no public labeled Malaysian scam-message corpus exists; out of scope for the week.
+- **Weighted arithmetic blending** (e.g. 20/80 L2/L3) — LLM confidence numbers are not calibrated probabilities; a 0.8 "safe" score could outvote real evidence through rounding. Replaced by directional escalation rules.
+- **Live government-site scraping as a dependency** — Semak Mule has no official public API; a scraper can break mid-week.
+- **Any path to SAFE that doesn't go through the LLM.**
+
+---
+
 ## 3. Tech Stack — what we use for each layer and why
 
 | Layer | Choice | Why |
@@ -67,7 +128,7 @@ Elderly Malaysians (like my grandmother) receive scam messages daily across What
 | WhatsApp | **Twilio WhatsApp Sandbox** (official Cloud API) — **confirmed primary route** | **Zero cost, zero numbers of ours.** The bot runs on Twilio's shared sandbox number (e.g. `+1 415 523 8886`); users send a one-time `join <sandbox-code>` message to it from their existing WhatsApp, then chat freely (text + images). Our personal SIMs are never involved and there is no ban risk (official API). Sandbox works on a free Twilio account without adding a card. Caveats: every tester must send the join code once (30 seconds — we do it for grandma on Day 6), replies carry a "Twilio Sandbox" prefix (fine for a hackathon demo), and the bot only replies to messages (24h session rule — irrelevant for our flow). Post-hackathon upgrade path: Meta Cloud API free tier (1,000 conversations/month) for a branded, production number. **Fallback:** `whatsapp-web.js` on a spare number only if sandbox breaks — demo-only, ban risk |
 | Frontend | **Single-page dashboard: React (Vite) + Tailwind CSS** — plain HTML + Chart.js if time runs short | Message log, risk color coding, scam-type chart. No login in v1 |
 | Deployment | **Render free tier** (backend) + **Vercel** (dashboard) | Twilio webhooks need a public HTTPS URL |
-| Dataset | **None needed — the LLM is the detector.** We seed the system prompt with Malaysian scam typology (macau scam, fake JPJ denda, bank officer impersonation, love scam, e-wallet mule). Test set = ~20 real messages: scams grandma actually received + genuine family messages | Training/curating a dataset in 7 days is a worse use of time than prompt engineering with real local examples |
+| Dataset | **Layer 1 threat lists (snapshot):** SC Investor Alert List + Semak Mule/BNM data captured once and stored in SQLite with source + date cited. No training datasets — Layer 2 patterns are hand-written, Layer 3 needs none | Training/curating a message dataset in 7 days is the wrong move; authority entity lists give verifiable evidence instead |
 
 ---
 
@@ -80,9 +141,11 @@ Elderly Malaysians (like my grandmother) receive scam messages daily across What
 - Get ILMU API key; write minimal `/analyze` endpoint: text in → ILMU call → verdict JSON out; test with curl using real scam messages grandma received
 
 ### Day 2 — The brain (most important day)
-- Prompt engineering: system prompt covering Malaysian scam typology; output as strict JSON; elderly-friendly Malay explanation; calibrated risk levels (RED / YELLOW / GREEN); explicit "not sure" handling — never say "safe" confidently
+- Prompt engineering: system prompt covering Malaysian scam typology; output as strict JSON; elderly-friendly explanation; calibrated risk levels (RED / YELLOW / GREEN); explicit "not sure" handling — never say "safe" confidently
 - Screenshot support: vision pipeline (image → ILMU vision → same JSON)
 - Build test set of ~20 messages (real scams + real legitimate family messages); measure accuracy; iterate the prompt
+- **Layer 1 build (per Decision Architecture 2b):** `threats` table in SQLite + seeding script from SC Investor Alert List / Semak Mule snapshot (source + date cited); identifier extractor (URLs, bank account numbers, phone numbers); merge function implementing the escalation logic (L1 override → L3 proposal → L2 escalation; AI is the only path to SAFE)
+- Restructure Layer 2 mock rules into evidence signals with reasons; re-run the 23-message suite to confirm no regression; add list-hit test cases
 
 ### Day 3 — WhatsApp wiring
 - Twilio sandbox webhook → adapter → `/analyze` → formatted reply (verdict emoji + short Malay explanation + "Jangan bayar / jangan klik / bagitahu cucu dulu")
@@ -122,7 +185,7 @@ Elderly Malaysians (like my grandmother) receive scam messages daily across What
 |---|---|
 | Twilio sandbox quirks ("Sandbox" prefix, join-code friction, 24h session rule) | All confirmed non-blockers for a hackathon demo; onboarding day handles the join code for grandma; post-hackathon upgrade path = Meta Cloud API free tier |
 | Local dev webhooks not reachable | Use ngrok/cloudflared tunnel during Days 1–5; deploy to Render on Day 6 for production URL |
-| False "safe" verdict on a real scam | Prompt forces conservative behavior: when unsure → YELLOW + "check with family first" |
+| False "safe" verdict on a real scam | Safety contract (section 2b): AI is the only path to SAFE; Layers 1–2 only escalate; when unsure → YELLOW + "check with family first" |
 | Grandma won't adopt it | Onboarding scheduled Day 6 with buffer; family-loop design means any family member can forward on her behalf (usage proof still counts) |
 | Sandbox breaks mid-week | Fallback: `whatsapp-web.js` on a spare number — demo-only, never the primary route |
 | **Budget** | **RM0 total:** Twilio free account + sandbox (no card), SQLite, Render/Vercel free tiers, ILMU API usage covered by free ILMUcode hackathon access. No phone number of ours is ever used or at risk |
