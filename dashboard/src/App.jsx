@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import MessageCard from './MessageCard.jsx'
 import VerdictChart from './VerdictChart.jsx'
+import AccuracyPanel from './AccuracyPanel.jsx'
+import TryPanel from './TryPanel.jsx'
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api/messages';
 const POLL_MS = 5000;
@@ -94,6 +96,10 @@ function App() {
         </div>
 
         <VerdictChart messages={messages} />
+
+        <TryPanel />
+
+        <AccuracyPanel />
 
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">

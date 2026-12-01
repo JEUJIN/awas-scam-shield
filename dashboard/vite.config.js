@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:3000',
       '/health': 'http://localhost:3000',
+      '/analyze': 'http://localhost:3000',
     },
   },
 })

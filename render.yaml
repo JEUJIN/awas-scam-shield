@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: awas-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_PATH
+        value: /data/awas.db
+      - key: ILMU_API_KEY
+        sync: false
+      - key: ILMU_API_URL
+        value: https://api.ilmu.ai/v1
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_NUMBER
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: DASHBOARD_ORIGIN
+        sync: false
+    disk:
+      name: awas-data
+      mountPath: /data
+      sizeGB: 1

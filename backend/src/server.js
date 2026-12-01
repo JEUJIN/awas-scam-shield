@@ -4,6 +4,7 @@ import { analyzeRouter } from './routes/analyze.js';
 import { whatsappRouter } from './adapters/whatsapp.js';
 import { startTelegramBot } from './adapters/telegram.js';
 import { listMessages } from './lib/db.js';
+import { runSuite } from './tests/suite.js';
 
 const app = express();
 const PORT = process.env.PORT ?? 3000;
@@ -26,6 +27,34 @@ app.use('/', analyzeRouter);
 app.get('/api/messages', (req, res) => {
   const limit = Math.min(Number(req.query.limit ?? 100), 500);
   res.json(listMessages(limit));
+});
+
+// Dashboard data endpoint
+app.get('/api/messages', (req, res) => {
+  const limit = Math.min(Number(req.query.limit ?? 100), 500);
+  res.json(listMessages(limit));
+});
+
+// Test-suite report (used by the dashboard demo)
+app.get('/api/test-report', async (req, res) => {
+  try {
+    res.json(await runSuite());
+  } catch (err) {
+    console.error('test-report error:', err.message);
+    res.status(500).json({ error: 'test run failed' });
+  }
+});
+
+// CORS for the deployed dashboard (different origin in production)
+app.use((req, res, next) => {
+  const allowed = process.env.DASHBOARD_ORIGIN;
+  if (allowed) {
+    res.setHeader('Access-Control-Allow-Origin', allowed);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+  }
+  next();
 });
 
 app.use('/', whatsappRouter);

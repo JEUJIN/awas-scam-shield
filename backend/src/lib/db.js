@@ -4,10 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.join(__dirname, '..', '..', 'data');
+// Render mounts a persistent disk at /data; absolute DATABASE_PATH wins,
+// otherwise relative paths resolve against the backend/ folder.
 const dbPath = process.env.DATABASE_PATH
-  ? path.resolve(__dirname, '..', process.env.DATABASE_PATH)
-  : path.join(dataDir, 'awas.db');
+  ? path.isAbsolute(process.env.DATABASE_PATH)
+    ? process.env.DATABASE_PATH
+    : path.resolve(__dirname, '..', process.env.DATABASE_PATH)
+  : path.join(__dirname, '..', '..', 'data', 'awas.db');
 
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
