@@ -6,6 +6,20 @@
 
 ---
 
+## 0. Judging Rubric (OFFICIAL — final, from T&Cs section 10)
+
+| Criterion | Weight | What it means | AWAS status / strategy |
+|---|---|---|---|
+| **Working product** | **40%** | It runs and does what it claims | Pipeline fully built & tested in mock mode (23/23 suite); goes fully live the moment the ILMU key drops in. Everything demoed must *actually work* — no vaporware features |
+| **Real-world usefulness** | **30%** | A **real user actually used it** | Grandma is the user. Onboarding is scheduled Day 6; proof = her real forwarded messages in the log, admin stats, screenshots. **70% of the total score is this criterion + working product** — it outranks everything else |
+| **Creativity** | **20%** | Original problem & solution | Family-loop inversion (family protects grandma, not self-checking), three-layer verdict engine (government-list evidence + patterns + LLM), one-brain-many-platforms architecture |
+| **Demo & presentation** | **10%** | Clear demo video (+ live demo for finalists) | 2-min screen recording scheduled Day 7: real scam → forward → verdict with evidence → dashboard. Explicitly deprioritized vs. the top two |
+
+**Strategic rule derived from the rubric: 70% of the score is "it works" + "a real person used it."** Therefore the priority order for all remaining work is: (1) make the brain live with the API key, (2) get grandma genuinely using it and capture proof, (3) deploy reliability, (4) only then polish the video. No new features past the freeze — polish slides only in the last 10%.
+
+---
+
+
 ## 1. Problem Statement
 
 Elderly Malaysians (like my grandmother) receive scam messages daily across WhatsApp — fake JPJ fines, fake bank suspension notices, fake "your son is in trouble" messages. They cannot reliably distinguish scam from real, and existing tools require the elderly person themselves to install and check an app — which they won't do.
