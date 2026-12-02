@@ -4,6 +4,7 @@ import { analyzeRouter } from './routes/analyze.js';
 import { adminRouter } from './routes/admin.js';
 import { whatsappRouter } from './adapters/whatsapp.js';
 import { startTelegramBot, telegramWebhookRouter } from './adapters/telegram.js';
+import { startTwilioPoller } from './adapters/twilio-poller.js';
 import { listMessages, dbMode } from './lib/db.js';
 import { runSuite } from './tests/suite.js';
 
@@ -69,6 +70,11 @@ if (process.env.VERCEL !== '1') {
       startTelegramBot();
     } else {
       console.log('Telegram: webhook mode (TELEGRAM_WEBHOOK_URL set) — poller disabled');
+    }
+    if (process.env.TWILIO_POLL === '1') {
+      startTwilioPoller();
+    } else {
+      console.log('Twilio poller idle: set TWILIO_POLL=1 to enable (trial-account mode)');
     }
   });
 }
