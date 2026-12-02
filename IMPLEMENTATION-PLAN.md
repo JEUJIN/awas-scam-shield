@@ -208,6 +208,116 @@ The verdict engine is three layers merged conservatively. Each layer has a *diff
 
 ---
 
+## 4b. What the builder must provide (credentials checklist)
+
+Everything below goes into `backend/.env` (gitignored, never committed). The bots work WITHOUT any of these (mock mode); each one unlocks a live capability.
+
+| # | Credential | How to get it | Cost | Unlocks |
+|---|---|---|---|---|
+| 1 | `ILMU_API_KEY` | console.ilmu.ai → API keys → create/copy | RM0 (hackathon credit) | Layer 3 real verdicts + screenshot vision; genuine messages get GREEN; accuracy panel re-validates 25-case suite with the real brain |
+| 2 | `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` | twilio.com → free signup (no card) → Console dashboard → "Account Info" section | RM0 | Live WhatsApp bot via Sandbox: Console → Messaging → Try it out → Send a WhatsApp message → copy SID + Auth Token; the sandbox number + `join <code>` appears there |
+| 3 | `TELEGRAM_BOT_TOKEN` | Telegram → message **@BotFather** → `/newbot` → choose a display name (e.g. "AWAS Scam Checker") and username → copy the `123456:ABC-...` token | RM0 | Live Telegram bot (polling adapter starts automatically) |
+| 4 | *(during dev only)* ngrok/cloudflared tunnel | `npx ngrok http 3000` → paste the HTTPS URL into Twilio sandbox "When a message comes in" webhook as `https://<tunnel>/webhook/whatsapp` | RM0 | Twilio can reach a locally-running backend (not needed once deployed to Render) |
+
+**After adding any credential:** restart the backend (`npm start` in `backend/`) — the server log tells you what went live. Then test: WhatsApp = send `join <code>` from your phone, forward a scam; Telegram = open your bot, send `/start` then a message; ILMU = run `node tests/run-tests.js` (AI: ilmu-glm-5.3) or hit "Run 25-message test" on the dashboard.
+
+---
+
+## 4c. Layer 2 external-research prompt (copy-paste for another AI)
+
+> Purpose: hand this whole block to another AI to research improvements for AWAS's Layer 2 pattern-detector layer. It contains full context; no other info is needed.
+
+```
+I need your help improving the "pattern detector" layer of a scam-message
+screening system for elderly Malaysians. Research and recommend concrete
+improvements. Do NOT write full production code — recommend patterns,
+categories, thresholds, and pitfalls.
+
+=== SYSTEM CONTEXT ===
+AWAS is a WhatsApp/Telegram bot protecting elderly Malaysians from scam
+messages. A family member forwards a suspicious message; the system
+replies with a verdict (RED/YELLOW/GREEN) + simple explanation. The
+verdict engine has three layers:
+
+- Layer 1: exact-match lookup of extracted identifiers (URLs, phone
+  numbers, bank accounts, entity names) against official Malaysian
+  government scam lists (Securities Commission + Central Bank alert
+  lists, ~2,500 identifiers). A hit = instant RED with cited evidence.
+- Layer 2 (THE LAYER YOU ARE IMPROVING): ~20 hand-written regex rules
+  over the message text that produce "evidence signals". Each signal =
+  { id, strength: 'strong'|'weak', reason }. Signals NEVER decide SAFE —
+  they only escalate the verdict of the AI layer (2+ strong signals
+  escalate one level, 1 strong signal floors the verdict at YELLOW).
+- Layer 3: an LLM (ILMU-GLM-5.3) that proposes the verdict and is the
+  ONLY path to a SAFE verdict.
+
+Malaysian scam landscape to cover (from the National Scam Response
+Centre / PDRM / BNM): Macau scam (fake police/officials), fake JPJ/LHDN/
+TNB fines & utility disconnection, bank-officer impersonation asking for
+TAC/OTP codes, "anak darurat" (fake family emergency needing money),
+love scam, part-time job/task scams ("like videos for salary"), parcel/
+customs fee scams, prize/lucky draw scams, mule-account recruitment,
+crypto/investment "guaranteed return" scams, phishing links to fake
+bank/e-wallet login pages (Touch 'n Go, Maybank, CIMB).
+
+=== CURRENT LAYER 2 RULES (regex over lowercase text) ===
+STRONG signals:
+- otp-request: /\b(tac|otp|kod pengesahan|one[- ]time password|securit(y|as) code)\b/
+- transfer-request: /transfer(wang)?\s*(sekarang|ke|now|rm)|hantar wang|kirim duit|send money|wire (money|transfer)/
+- payment-demand: /bayar(an)?\s*(segera|sekarang|now|before)|pay (now|immediately|within|before)|deposit (rm|dulu|of)|cukai|fee dulu|modal rm|upfront/
+- link-verify: /https?:\/\/|bit\.ly|tinyurl|\.xyz\b|\.online\/|[a-z0-9-]+\.(com|net|info|club)\/(login|verify|secure|bayar|pay)/
+- account-details: /nombor akaun|no\.?\s?akaun|account number|kad pengenalan|ic number|mykad/
+- suspended-account: /akaun.*(dibekukan|disekat|suspend)|account (has been )?(suspended|frozen|deactivat)/
+WEAK signals:
+- authority-claim: /pdrm|polis diraja|pegawai (bank|polis)|officer|jpj|lhdn|kastam|tnb|ipd/
+- fine-threat: /denda|saman|warrant|tangkap|dirampas|seized|arrest|blacklist/
+- urgency: /segera|sekarang juga|before (5|petang|malam)|dalam \d+ (jam|hari)|last chance/
+- prize-bait: /menang|hadiah|lucky draw|prize|tahniah|jackpot/
+- guaranteed-returns: /guarantee|pulangan|roi|untung (mudah|besar)|earn (rm)?\d+ (a )?(day|week)/
+- easy-money: /duit (mudah|cepat)|pinjam(kan)? (akaun|bank)|komisen|mule|kerja sambilan|part[- ]?time job|like video/
+- love-scam-opener: /\bdear\b|my (love|dear)|special connection|engineer from|offshore project|widow/
+- family-emergency: /dompet hilang|kena ragut|accident.*(bayar|hospital)|tolong.*transfer|stranded/
+- crypto-mention: /crypto|bitcoin|usdt|trading platform|forex|binary option/
+
+Constraints:
+- Messages arrive in Malay, English, Chinese, or Manglish code-mix.
+- Sender text is casual and full of typos (forwarded screenshots often
+  OCR-noisy).
+- Layer 2 can only ESCALATE, never clear a message as safe — so false
+  NEGATIVES are its worst failure mode; moderate false POSITIVES are
+  acceptable (the AI layer can still call a message safe if Layer 2 has
+  ≤1 strong signal).
+- No model training. Regex/keyword/heuristic only. Lightweight enough to
+  run in a free-tier Node.js process.
+
+=== QUESTIONS FOR YOU ===
+1. Which MISSING scam patterns or scam-phrase variants (Malay/Manglish/
+   Chinese-influenced) should be added rules for? Give the actual phrases
+   scammers use in Malaysia for each category above, including ones that
+   slip past my regexes (e.g. Malay urgency phrases I don't cover,
+   common bank/e-wallet names, QR-code mentions, "WhatsApp official"
+   impersonation, government-app mentions like MyGov/JPJeBid fake apps).
+2. Which of my regexes are too loose (will false-positive on genuine
+   messages like real bank notifications, real delivery notices, family
+   chats about money) and how should I tighten them?
+3. Should the strong/weak split be rebalanced? Which signals deserve
+   promotion or demotion, and why?
+4. Are there structural techniques worth adding that stay regex-only:
+   e.g. scoring multiple keyword hits per category, negation handling
+   ("jangan bayar" in advice vs demand context), message-length priors,
+   ALL-CAPS shouting, emoji patterns (gift/rocket/money emojis), phone
+   number density, link-density heuristics?
+5. What known weaknesses of regex-based scam detection should we
+   document honestly in the README (e.g. zero-day scam scripts, encoded
+   links, image-only scams) and how does our three-layer design already
+   mitigate them?
+Output: a prioritized list of concrete recommendations (highest impact
+first), each with: the rule/phrase to add or change, why it matters,
+and any evidence from Malaysian scam-report trends you know of.
+```
+
+---
+
 ## 5. On the "bots for every chat app, one shared brain" idea — verdict
 
 **Correct instinct, one correction:** it is the right *architecture* but the wrong *execution order* to build all integrations in week one. So we build the abstraction, not the integrations: one `/analyze` core + thin adapters. WhatsApp ships (real usage by grandma), Telegram ships as cheap proof-of-platform (Day 5), and the README/pitch shows how Messenger / Instagram / Signal would each be one adapter away. Judges see a platform; we didn't spend the week on plumbing.
