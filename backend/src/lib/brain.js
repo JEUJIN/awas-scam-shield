@@ -10,7 +10,7 @@
 import { checkKnownThreats } from './threats.js';
 import { detectSignals } from './signals.js';
 
-const ILMU_MODEL = 'ilmu-glm-5.3';
+const ILMU_MODEL = process.env.ILMU_MODEL ?? 'ilmu-glm-5.3';
 
 const SYSTEM_PROMPT = `You are AWAS, a scam-detection assistant protecting elderly Malaysians.
 
