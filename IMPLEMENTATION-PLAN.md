@@ -76,25 +76,46 @@ Elderly Malaysians (like my grandmother) receive scam messages daily across What
 The verdict engine is three layers merged conservatively. Each layer has a *different power level*:
 
 ### Layer 1 — Known-Threat Lookup (override power)
-- Extracts **identifiers** from the message: URLs/domains, bank account numbers, phone numbers.
-- Checks them against a **local SQLite snapshot** of authority lists (SC Investor Alert List, Semak Mule data captured once with source + date cited; BNM alert list).
-- **Hit → instant RED**, no AI needed, with cited evidence ("This account appears on PDRM's Semak Mule list").
-- **Miss → means nothing.** Never contributes toward SAFE — scammers use fresh accounts not yet reported.
-- **Live scraping is best-effort only**, never a dependency; the snapshot works offline.
-- Rule: **Layer 1 may only escalate, never clear.**
+
+**Data sources — what we use, and how recognized it is:**
+
+| Source | What it contains | Recognition | Access method | Our integration |
+|---|---|---|---|---|
+| **SC Investor Alert List** (Securities Commission Malaysia) | ~1,950+ unauthorized investment entities, clone firms, scam websites/URLs | Official Malaysian government regulator | SC's own page is HTML-only (no official file/API) — but **OpenSanctions** (opensanctions.org, a widely used open-data aggregator used by compliance teams worldwide) mirrors it as dataset `my_investor_alert_list`, **updated daily** | **PRIMARY.** One-time bulk download of `targets.simple.csv` (~460 KB, fields: name, website URLs, year added, remarks) → seeded into our SQLite `threats` table; source + download date cited in README. Optional refresh script re-downloads (best-effort, never required at runtime) |
+| **BNM Financial Consumer Alert List** (Bank Negara Malaysia) | Unlicensed banks/fintech/suspicious schemes | Official Malaysian central bank | HTML page only, no file/API | **SECONDARY.** Manual one-time capture of entity names/URLs into the same `threats` table, cited with date |
+| **Semak Mule** (PDRM/NSRC) | Reported mule bank accounts & phone numbers | Official police-linked service | Lookup portal only — no API, no download | **BEST-EFFORT.** No reliable bulk source; we seed with a handful of publicly reported examples during build week and document the limitation honestly. Post-hackathon: request official access |
+
+**How the integration works (downloaded snapshot, not live dependency):**
+- New SQLite table: `threats(id, type, value, source, source_url, date_added)` where `type` ∈ `url | domain | entity | phone | bank_account`, indexed on `value` for <50ms lookups.
+- One-time seeding script `backend/scripts/seed-threats.js`: reads the downloaded CSV → normalizes (lowercase domains, strip `www.`, extract hostnames from SC's URL lists) → inserts with `source='SC Investor Alert List via OpenSanctions'` + date.
+- Lookup at analysis time: extract identifiers from the message → exact-match against the table.
+- **A hit → instant RED with cited evidence** ("this website appears on the SC Investor Alert List, added 2026"). **A miss → contributes nothing** (fresh scam accounts aren't reported yet).
+- Live scraping / API refresh is a bonus, never a runtime dependency — the snapshot works offline, which also makes the demo bulletproof.
 
 ### Layer 2 — Pattern Detectors (escalation/veto power)
-- The regex rules restructured from "binary decision" into **evidence signals**: each fired rule contributes a signal + human-readable reason ("asks for TAC code", "urgency: pay before 5pm", "contains a link").
-- **Cannot produce SAFE.** Can only push the verdict **up**: SAFE→YELLOW, YELLOW→RED.
-- Strong signals (OTP/TAC request, transfer request, payment link): 2+ strong = escalate one level; 1 strong = floor at YELLOW.
-- Weak signals (urgency words, prize words, URL presence) accumulate as supporting evidence.
-- Its reasons are reused in the user-facing explanation — evidence sells the verdict better than a confidence number.
+
+**What it is:** our own hand-written rules — no external dataset needed (no public labeled corpus of Malaysian scam message text exists; building one is out of scope this week). This layer is *code, not data*.
+
+**How it's implemented:**
+- Each regex rule becomes an **evidence signal**: `{ id, strength: 'strong'|'weak', reason }` — e.g. `{ id: 'otp-request', strength: 'strong', reason: 'asks for TAC/OTP code' }`.
+- Strong signals: TAC/OTP request, transfer/payment request, payment link, account-number request. Weak signals: urgency words, prize words, URL presence, bank-name mentions, authority names.
+- **Power: escalation only.** 2+ strong → escalate one level (SAFE→YELLOW, YELLOW→RED); 1 strong → floor at YELLOW. **Cannot produce SAFE.**
+- Its reasons are displayed in the reply and dashboard ("⚠️ asks for TAC · ⚠️ urgency") — explainable evidence, not just a score.
+- Maintained in `backend/src/lib/signals.js`; validated by the existing 23-message suite.
 
 ### Layer 3 — ILMU-GLM-5.3 (the brain, the decider)
-- The **only layer that can produce GREEN/SAFE** — the sole path to safety, because it is the only layer that understands context, tone, and intent.
-- Handles what lists and patterns can't: novel wording, mixed BM/English, "anak darurat" phrasing, genuine family messages.
-- Proposes the verdict; Layers 1–2 may escalate upward but never downgrade.
-- If the API is unavailable → the system **degrades to warning mode**: no GREEN is ever issued, worst case YELLOW/UNCLEAR with "check with family" advice. Never permissive.
+
+**What it is:** the ILMU API (hackathon-track requirement, Malaysia's sovereign LLM, model `ilmu-glm-5.3`) — accessed via **official HTTPS API**, not any dataset. No training, no fine-tuning: the Malaysian scam knowledge lives in a curated **system prompt** (~600 tokens) covering macau scam, fake fines, bank impersonation, TAC phishing, "anak darurat", love/job/prize scams, mule recruitment.
+
+**How it's integrated:**
+- OpenAI-compatible `POST {ILMU_API_URL}/chat/completions` with `Authorization: Bearer ILMU_API_KEY` (key in `.env`, never committed).
+- `response_format: json_object` → strict JSON verdict `{ verdict, risk_level, scam_type, confidence, explanation, advice }`.
+- Vision variant: forwarded screenshots are sent as base64 `image_url` content parts in the same request.
+- **Power: the ONLY path to SAFE.** L1/L2 may escalate its proposal upward, never downgrade.
+- Cost/latency: ~800–1,000 tokens per text check (~1% of the 700M budget per ~1,000 checks… i.e. negligible), typically 1–3s — acceptable because most users only forward genuinely suspicious messages.
+- Fallback: if the API errors or the key is absent → **warning mode**: verdict capped at YELLOW/UNCLEAR, clearly labeled `[MOCK]`, never GREEN. The product degrades safely instead of lying.
+
+**Power: the brain and final decider** — handles novel wording, mixed BM/English, tone, and context that lists and regex cannot.
 
 ### Merge logic (order of operations)
 ```
