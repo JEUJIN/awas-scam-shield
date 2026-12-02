@@ -144,6 +144,79 @@ function App() {
           </p>
         </section>
 
+        {/* Setup guide with direct Telegram connect button */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-xl font-bold text-slate-800">Set up AWAS on your phone</h2>
+          <p className="mt-1 text-sm text-slate-500">One-time setup, 1 minute. Works for every family member.</p>
+
+          {/* Telegram card — live */}
+          <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-3xl">✈️</span>
+              <div>
+                <h3 className="text-lg font-bold text-sky-900">Telegram — recommended</h3>
+                <p className="text-sm text-sky-800">Fully working: instant AI verdicts with explanations.</p>
+              </div>
+              <a
+                href="https://t.me/awas_scam_checker_bot"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-auto rounded-xl bg-sky-500 px-5 py-2.5 text-base font-bold text-white shadow-sm hover:bg-sky-600"
+              >
+                ✈️ Open Telegram Bot
+              </a>
+            </div>
+            <details className="mt-3 text-base text-sky-900">
+              <summary className="cursor-pointer font-semibold">Show me the steps</summary>
+              <ol className="mt-2 list-decimal list-inside space-y-1.5 pl-1">
+                <li>Tap <strong>Open Telegram Bot</strong> (or search <strong>@awas_scam_checker_bot</strong> in Telegram).</li>
+                <li>Tap <strong>START</strong> at the bottom of the chat.</li>
+                <li>Send any message — e.g. <em>"hai"</em> — to say hello.</li>
+                <li>From now on: <strong>press and hold</strong> a suspicious message → <strong>Forward</strong> → choose AWAS.</li>
+                <li>The verdict arrives in seconds. Done!</li>
+              </ol>
+              <p className="mt-2 text-sm">Tip for elders: the AWAS chat stays pinned in their Telegram — one tap to open, one gesture to check.</p>
+            </details>
+          </div>
+
+          {/* WhatsApp card — honest trial status */}
+          <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-3xl">💬</span>
+              <div>
+                <h3 className="text-lg font-bold text-slate-700">WhatsApp</h3>
+                <p className="text-sm text-slate-600">Message capture is live — replies are coming post-hackathon (trial account limits custom replies).</p>
+              </div>
+            </div>
+            <details className="mt-3 text-base text-slate-700">
+              <summary className="cursor-pointer font-semibold">Show me the steps</summary>
+              <ol className="mt-2 list-decimal list-inside space-y-1.5 pl-1">
+                <li>Save this number as a contact: <strong>+1 737 221 2163</strong> (name it "AWAS").</li>
+                <li>Send <strong>join twilio-trial</strong> once from WhatsApp.</li>
+                <li>Forward suspicious messages to AWAS — every message is checked and appears on this dashboard.</li>
+              </ol>
+              <p className="mt-2 text-sm">What works now: messages are analyzed by the same AI and shown to the family here. Automatic chat replies arrive when we upgrade the WhatsApp plan.</p>
+            </details>
+          </div>
+
+          {/* Website quick-check */}
+          <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-3xl">🖥️</span>
+              <div>
+                <h3 className="text-lg font-bold text-slate-700">Check without any app</h3>
+                <p className="text-sm text-slate-600">Copy-paste a message into our checker on the Admin page.</p>
+              </div>
+              <Link
+                to="/admin"
+                className="ml-auto rounded-xl bg-slate-700 px-5 py-2.5 text-base font-bold text-white hover:bg-slate-800"
+              >
+                Open checker
+              </Link>
+            </div>
+          </div>
+        </section>
+
         <footer className="pt-2 text-center text-sm text-slate-400">
           AWAS · Anti-Scam Watch & Alert System · built for Jom Bina Hackathon
         </footer>
