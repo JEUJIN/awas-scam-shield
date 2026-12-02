@@ -73,18 +73,40 @@ export async function analyzeMessage({ text, imageDataUrl = null }) {
     proposal = mockProposal(text);
   }
 
-  // ---- Layer 2: signal escalation (never downgrades) ----
-  const { signals, benign } = detectSignals(text ?? '');
-  const strongCount = signals.filter((s) => s.strength === 'strong').length;
-
   let { verdict, risk_level } = proposal;
+
+  // ---- Layer 2: weighted signal escalation (never downgrades) ----
+  const { signals } = detectSignals(text ?? '');
+  const strongCount = signals.filter((s) => s.strength === 'strong').length;
+  const weakCount = signals.length - strongCount;
+  const signalScore = strongCount * 2 + weakCount; // weighted co-occurrence
   const reasons = signals.map((s) => s.reason);
 
-  if (strongCount >= 2) {
-    verdict = escalateVerdict(verdict);
-    risk_level = escalateRisk(risk_level);
-  } else if (strongCount === 1) {
-    if (verdict === 'SAFE' || risk_level === 'GREEN') {
+  // "BNM Golden Rules": near-certain scam combos regardless of phrasing.
+  // Real Malaysian authorities never ask citizens to transfer funds, and
+  // OTP-stealer APKs / OTP+link are credential-harvesting signatures.
+  const has = (id) => signals.some((s) => s.id === id);
+  const goldenRule =
+    (has('authority-claim') && (has('transfer-request') || has('payment-demand') || has('safe-account-ploy'))) ||
+    has('apk-sideload') ||
+    (has('otp-request') && has('link-verify'));
+
+  if (goldenRule) {
+    // escalate straight to RED (upward-only; never produces SAFE)
+    verdict = 'SCAM';
+    risk_level = 'RED';
+  } else if (signalScore >= 3) {
+    // multi-signal scams (e.g. prize + urgency + claim) escalate one tier;
+    // SUSPICIOUS proposals land on RED, YELLOW lands on RED too
+    verdict = 'SCAM';
+    risk_level = 'RED';
+  } else if (signalScore >= 2) {
+    // single strong signal or signal+signal: never allow SAFE; a strong
+    // proposal escalates one tier (e.g. withdrawal-fee SUSPICIOUS -> RED)
+    if (strongCount >= 1 && VERDICT_ORDER[verdict] >= VERDICT_ORDER.SUSPICIOUS) {
+      verdict = escalateVerdict(verdict);
+      risk_level = escalateRisk(risk_level);
+    } else if (verdict === 'SAFE' || risk_level === 'GREEN') {
       verdict = 'UNCLEAR';
       risk_level = 'YELLOW';
     }
@@ -185,11 +207,10 @@ function mockProposal(text) {
     explanation = '[MOCK] This message is not clear enough to judge without the AI. Better to be careful.';
     advice = '[MOCK] Do not pay anything yet. Show it to your family to check together.';
   } else {
-    // Mock calibration: any strong signal, or a strong-ish weak-signal mix,
-    // reads as a scam to a careful human — the mock mirrors that bias.
-    const strongSignals = signals.filter((s) => s.strength === 'strong');
-    verdict =
-      strongSignals.length >= 1 || weak >= 1 || strong + weak >= 2 ? 'SCAM' : 'UNCLEAR';
+    // The mock PROPOSES using the same weighted score as the merge
+    // (strong=2, weak=1); escalation math in analyzeMessage decides.
+    const score = signals.reduce((sum, s) => sum + (s.strength === 'strong' ? 2 : 1), 0);
+    verdict = score >= 4 ? 'SCAM' : score >= 2 ? 'SUSPICIOUS' : 'UNCLEAR';
     risk_level = verdict === 'SCAM' ? 'RED' : 'YELLOW';
     scam_type = isMule
       ? 'mule-recruitment'

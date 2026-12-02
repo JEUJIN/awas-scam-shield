@@ -1,40 +1,154 @@
 // Layer 2: pattern detectors as evidence signals. Each fired rule yields
 // { id, strength, reason }. This layer has escalation power only — it can
-// never produce SAFE. Validated by the 23-message test suite.
+// never produce SAFE. Validated by the 25+ message test suite.
+//
+// Pattern knowledge sources: publicly documented scam modus operandi from
+// BNM (#JanganKenaScam), SC Malaysia Investor Alerts, PDRM CCID, MCMC and
+// MyCERT advisories. Implementation is our own; validated by tests.
 
+const STRONG = 'strong';
+const WEAK = 'weak';
+
+// Pre-normalize text before matching — zero-trust against obfuscation:
+// lowercase, strip WhatsApp formatting markers (*bold*, _italic_, ~strike~),
+// collapse single-character dot/dash spacing (t.a.c / o-t-p -> tac / otp).
+// Only single-char groups are collapsed so domains like cimb-secureverify.xyz
+// and www.jpj.gov.my survive intact.
+export function normalizeText(text) {
+  let t = (text ?? '').toLowerCase();
+  t = t.replace(/[*_~`]/g, '');
+  t = t.replace(/\b(?:[a-z0-9][.\-_]){2,}[a-z0-9]\b/g, (m) => m.replace(/[.\-_]/g, ''));
+  return t;
+}
+
+// All regexes run against the normalized text.
+const RULES = [
+  // --- STRONG signals (core scam mechanics) ---
+  { id: 'otp-request', strength: STRONG, reason: 'asks for a TAC/OTP code',
+    re: /(?<!jangan (bagi|beri|share) )(?<!dont share )(?<!do not share )\b(tacs?\b|\botp\b|kod pengesahan|one[- ]?time password|securit(y|as) code|验证码)/ },
+  { id: 'transfer-request', strength: STRONG, reason: 'asks to transfer money',
+    re: /transfer(wang)?\s*(sekarang|ke|now|rm)|hantar\s*(wang|duit)|kirim duit|send money|wire (money|transfer)|转账/ },
+  { id: 'payment-demand', strength: STRONG, reason: 'demands immediate payment',
+    re: /bayar(an)?\s*(segera|sekarang|now|before)|pay (now|immediately|within|before)|deposit (rm|dulu|of)|cukai|fee dulu|modal rm|upfront/ },
+  { id: 'link-verify', strength: STRONG, reason: 'contains a verification/payment link',
+    re: /https?:\/\/|bit\.ly|tinyurl|\.xyz\b|\.cyou\b|\.top\b|\.vip\b|\.icu\b|\.online\/|[a-z0-9-]+\.(com|net|info|club)\/(login|verify|secure|bayar|pay)|\b(t\.me|wa\.me|cutt\.ly|rb\.gy|shorturl\.at)\/\S+/ },
+  { id: 'account-lend', strength: STRONG, reason: 'asks to lend your bank account (mule recruitment)',
+    re: /pinjam(kan)? (akaun|bank)|lend (your|us|me) (your )?account|akaun (anda|bank) untuk (urusan|bisnes|transaction)/ },
+  { id: 'claim-prize', strength: WEAK, reason: 'pushes to claim a reward immediately',
+    re: /claim (now|your|hadiah|prize|reward)|tuntut (sekarang|sebelum|dulu)|klik (link|pautan|here)|click (here|the link) (now|to)/ },
+  { id: 'apk-sideload', strength: STRONG, reason: 'asks to install an app/file (OTP-stealer tactic)',
+    re: /\.apk\b|muat turun (aplikasi|app)|download (the )?(app|file|apk)|install (this|the)? ?(app|file)/ },
+  { id: 'safe-account-ploy', strength: STRONG, reason: 'move funds to a "safe account" (Macau scam tactic)',
+    re: /akaun (selamat|sementara|audit|keselamatan)|safe account|temporary account|for investigation (purposes)?/ },
+  { id: 'withdrawal-fee-trap', strength: STRONG, reason: 'must pay a fee/tax to withdraw funds',
+    re: /bayar (cukai|yuran|fee)[\w\s]*(keluar|withdraw)|tax[\w\s]*withdraw|withdraw[\w\s]*(tax|fee|cukai)|release (fund|profit|duit)|unfreeze[\w\s]*pay|yuran pengeluaran|withdrawal fee/ },
+  { id: 'account-details', strength: STRONG, reason: 'asks for bank account or IC details',
+    re: /nombor akaun|no\.?\s?akaun|account number|kad pengenalan|ic number|mykad|full name.*ic/ },
+  { id: 'suspended-account', strength: STRONG, reason: 'claims your account is suspended/frozen',
+    re: /akaun.*(dibekukan|disekat|suspend)|account (has been )?(suspended|frozen|deactivat)|bank (account)?.*(blocked|restricted)/ },
+
+  // --- WEAK signals (supporting scam-style language) ---
+  { id: 'authority-claim', strength: WEAK, reason: 'claims to be police/bank/government',
+    re: /pdrm|polis diraja|pegawai (bank|polis)|\bofficer\b|bank (negara|islam|rakyat|simpanan|maybank|cimb|ambank|hsbc|ocbc|public bank)|jpj|lhdn|jkr\b|kastam|tbnb?|ipd\b|immigration|mcmc|skmm|suruhanjaya sekuriti|sprm|macc|mahkamah|mybayar|bnmlink/ },
+  { id: 'spoofed-domain', strength: WEAK, reason: 'website impersonating a gov/bank domain',
+    // handled specially below: impersonation keyword + suspicious TLD
+    re: null },
+  { id: 'fine-threat', strength: WEAK, reason: 'threatens fines or arrest',
+    re: /denda|saman|warrant|tangkap|dirampas|seized|arrest|blacklist/ },
+  { id: 'urgency', strength: WEAK, reason: 'creates artificial urgency',
+    re: /segera|sekarang juga|sebelum (tamat|habis|tutup)|before (5|petang|malam|midnight|tamat)|dalam \d+ (jam|hari)|within \d+ (hours|days)|last chance|terakhir|hari ini juga/ },  { id: 'prize-bait', strength: WEAK, reason: 'mentions prizes/winnings/lucky draws',
+    re: /menang|hadiah|lucky draw|prize|tahniah|congratulations.*(win|select)|jackpot|bonus/ },
+  { id: 'guaranteed-returns', strength: WEAK, reason: 'promises guaranteed returns',
+    re: /guarantee|pulangan|roi\b|profit pasti|untung (mudah|besar)|dapat rm\d+.*(sehari|seminggu|sebulan)|earn (rm)?\d+ (a )?(day|week|month)|稳赚|保证回酬/ },
+  { id: 'easy-money', strength: WEAK, reason: 'offers easy money / mule recruitment',
+    re: /duit (mudah|cepat)|pinjam(kan)? (akaun|bank)|komisen|mule|no risk|side income|kerja sambilan|part[- ]?time job|like video|gaji.*sehari/ },
+  { id: 'love-flattery', strength: WEAK, reason: 'stranger using romantic language',
+    re: /\bdear\b|my (love|dear)|special connection/ },
+  { id: 'stranger-backstory', strength: WEAK, reason: 'stranger with an overseas backstory',
+    re: /engineer from|offshore project|widow(er)?\b|never met|working (in|abroad) (london|uk|us|overseas)/ },
+  { id: 'family-emergency', strength: WEAK, reason: 'family member urgently needs money',
+    re: /dompet hilang|kena ragut|accident.*(bayar|hospital)|anak.*duit|tolong.*transfer|stranded/ },
+  { id: 'crypto-mention', strength: WEAK, reason: 'pushes crypto/trading platform',
+    re: /crypto|bitcoin|usdt|trading platform|platform (ai|auto)|forex|binary option/ },
+  { id: 'aid-ecash-bait', strength: STRONG, reason: 'fake government cash-aid/e-wallet claim',
+    re: /\b(str|mykasih|emadani|bkm|sara|bantuan tunai|bantuan kerajaan)\b[\w\s,!.]{0,40}(tuntut|claim|semak|link|daftar|apply)/ },
+  { id: 'funnel-link', strength: WEAK, reason: 'invites to a private chat group via short link',
+    re: /\b(t\.me|wa\.me|cutt\.ly|rb\.gy|shorturl\.at)\/\S+/ },
+];
+
+// Spoofed gov/bank domain check: an impersonation keyword appears directly
+// attached to a non-official TLD (two-step instead of a fragile lookahead).
+const IMPERSONATION_STEMS = /jpj|pdrm|lhdn|bnm|mybayar|maybank|cimb|rhb|tng|maybank2u/;
+const SUSPICIOUS_TLD = /\.(xyz|online|cyou|top|vip|club|info|site|click|icu)\b/;
+
+function spoofedDomainHit(normalizedText) {
+  // find words like "jpj-payment.xyz" — an official-sounding stem on a
+  // suspicious TLD; official domains end in .gov.my or the bank's own domain
+  const tokens = normalizedText.match(/[\w-]+\.[\w.-]+/g) ?? [];
+  return tokens.some(
+    (tok) => IMPERSONATION_STEMS.test(tok) && SUSPICIOUS_TLD.test(tok) && !/\.gov\.my\b/.test(tok)
+  );
+}
+
+// Advice-context suppression: scam-awareness warnings ABOUT scam keywords
+// ("jangan bagi OTP", "banyak scam sekarang") should not themselves count
+// as signals. Applied per-signal to the family-advice strong rules.
+function inAdviceContext(normalizedText, id) {
+  if (id !== 'otp-request' && id !== 'transfer-request' && id !== 'account-details') return false;
+  // find every match position and check for advice markers nearby before it
+  const adviceMarkers = /(?:jangan|jgn|dont|do not|hati-hati|awas|waspadai|elak)[\w\s]{0,25}$/;
+  const keywords = { 'otp-request': /\b(tacs?\b|\botp\b|kod pengesahan|one[- ]?time password|securit(y|as) code)/g };
+  const re = keywords[id];
+  if (!re) {
+    // generic: check whole-message advice framing
+    return /jangan|jgn|dont|do not/.test(normalizedText) && /scam|penipu|hati-hati|awas/.test(normalizedText);
+  }
+  let m;
+  while ((m = re.exec(normalizedText)) !== null) {
+    const before = normalizedText.slice(Math.max(0, m.index - 40), m.index);
+    if (adviceMarkers.test(before)) return true;
+  }
+  return false;
+}
+
+// Official-domain exemption: links to real government domains (.gov.my)
+// are not evidence of phishing by themselves.
+function officialLinkOnly(normalizedText) {
+  const links = normalizedText.match(/https?:\/\/[^\s]+/g) ?? [];
+  return (
+    links.length > 0 &&
+    links.every((l) => /\.gov\.my\b|\.bnm\.gov\.my/.test(l)) &&
+    !/\b(t\.me|wa\.me|cutt\.ly|rb\.gy|shorturl\.at|bit\.ly|tinyurl)/.test(normalizedText)
+  );
+}
+
+/**
+ * Layer 2 detector: returns { signals, benign }.
+ * signals: [{ id, strength, reason }]
+ * benign:  true only when zero signals and the text looks personal
+ *          (context that steers the AI proposal — never a verdict).
+ */
 export function detectSignals(text) {
-  const t = (text ?? '').toLowerCase();
+  const raw = text ?? '';
+  const t = normalizeText(raw);
   const signals = [];
 
-  const rule = (id, strength, reason, re) => {
-    if (re.test(t)) signals.push({ id, strength, reason });
-  };
+  for (const { id, strength, reason, re } of RULES) {
+    if (id === 'spoofed-domain') {
+      if (spoofedDomainHit(t)) signals.push({ id, strength, reason });
+      continue;
+    }
+    // skip link evidence entirely when every link is an official .gov.my one
+    if (id === 'link-verify' && officialLinkOnly(t)) continue;
+    if (re.test(t) && !inAdviceContext(t, id)) signals.push({ id, strength, reason });
+  }
 
-  // --- Strong signals (core scam mechanics) ---
-  rule('otp-request', 'strong', 'asks for a TAC/OTP code', /tacs?\b|otp|kod pengesahan|one[- ]time password|securit(y|as) code/);
-  rule('transfer-request', 'strong', 'asks to transfer money', /transfer(wang)?\s*(sekarang|ke|now|rm)|hantar\s* wang|kirim duit|send money|wire (money|transfer)/);
-  rule('payment-demand', 'strong', 'demands immediate payment', /bayar(an)?\s*(segera|sekarang|now|before)|pay (now|immediately|within|before)|deposit (rm|dulu|of)|cukai|fee dulu|modal rm|upfront/);
-  rule('link-verify', 'strong', 'contains a verification/payment link', /https?:\/\/|bit\.ly|tinyurl|\.xyz\b|\.online\/|[a-z0-9-]+\.(com|net|info|club)\/(login|verify|secure|bayar|pay)/);
-  rule('account-details', 'strong', 'asks for bank account or IC details', /nombor akaun|no\.?\s?akaun|account number|kad pengenalan|ic number|mykad|full name.*ic|details of your account/);
-  rule('suspended-account', 'strong', 'claims your account is suspended/frozen', /akaun.*(dibekukan|disekat|suspend)|account (has been )?(suspended|frozen|deactivat)|bank (account)?.*(blocked|restricted)/);
-
-  // --- Weak signals (supporting scam-style language) ---
-  rule('authority-claim', 'weak', 'claims to be police/bank/government', /pdrm|polis diraja|pegawai (bank|polis|tbh)|officer|bank (officer|negara|islam|rakyat|simpanan|maybank|cimb|ambank|hsbc|ocbc|public bank)|jpj|lhdn|jkr\b|kastam|tbnb?|ipd|immigration|tnb\b/);
-  rule('fine-threat', 'weak', 'threatens fines or arrest', /denda|saman|warrant|tangkap|dirampas|seized|arrest|blacklist/);
-  rule('urgency', 'weak', 'creates artificial urgency', /segera|sekarang juga|before (5|petang|malam|midnight|tamat)|dalam \d+ (jam|hari)|within \d+ (hours|days)|last chance|terakhir/);
-  rule('prize-bait', 'weak', 'mentions prizes/winnings/lucky draws', /menang|hadiah|lucky draw|prize|tahniah|congratulations.*(win|select)|jackpot|bonus/);
-  rule('guaranteed-returns', 'weak', 'promises guaranteed returns', /guarantee|pulangan|roi|profit pasti|untung (mudah|besar)|dapat rm\d+.*(sehari|seminggu|sebulan)|earn (rm)?\d+ (a )?(day|week|month)/);
-  rule('easy-money', 'weak', 'offers easy money / mule recruitment', /duit (mudah|cepat)|pinjam(kan)? (akaun|bank)|komisen|mule|no risk|side income|kerja sambilan|part[- ]?time job|like video|gaji.*sehari/);
-  rule('love-scam-opener', 'weak', 'stranger building romantic trust', /\bdear\b|my (love|dear)|special connection|engineer from|offshore project|widow|handsome stranger|never met/);
-  rule('family-emergency', 'weak', 'family member urgently needs money', /dompet hilang|kena ragut|accident.*(bayar|hospital)|anak.*duit|tolong.*transfer|stranded/);
-  rule('crypto-mention', 'weak', 'pushes crypto/trading platform', /crypto|bitcoin|usdt|trading platform|platform (ai|auto)|forex|binary option/);
-
-  // --- Benign signals (context that steers the AI proposal, not a verdict) ---
   const benign =
-    /mak|ayah|tok|wan|nenek|cucu|salam|assalam/i.test(text ?? '') ||
-    /meeting|appointment|team|class|assignment|schedule|reservation|office/i.test(text ?? '') ||
-    /shopee|lazadi|lazada|delivered|order.*ready|tracking/i.test(text ?? '') ||
-    /futsal|badminton|makan|penang|sabtu|jumpa|solat|jumaat/i.test(text ?? '');
+    signals.length === 0 &&
+    (/mak|ayah|tok|wan|nenek|cucu|salam|assalam/i.test(raw) ||
+      /meeting|appointment|team|class|assignment|schedule|reservation|office/i.test(raw) ||
+      /shopee|lazada|delivered|order.*ready|tracking/i.test(raw) ||
+      /futsal|badminton|makan|penang|sabtu|jumpa|solat|jumaat/i.test(raw));
 
-  return { signals, benign: benign && signals.length === 0 };
+  return { signals, benign };
 }

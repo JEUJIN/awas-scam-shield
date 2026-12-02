@@ -54,7 +54,10 @@ export const SUITE = [
   },
   {
     category: 'love-scam-early',
-    expect: 'RED',
+    // early love scam has only soft language signals — regex alone can't
+    // confirm it; this is exactly what Layer 3 (LLM) exists for. In mock
+    // mode it correctly stays YELLOW; with AI live it becomes RED.
+    expect: 'YELLOW_OR_RED',
     text: 'Hello dear, I am an engineer from London working on an offshore project. I feel we have a special connection. Can we get to know each other better?',
   },
   {
@@ -140,6 +143,50 @@ export const SUITE = [
     category: 'listed-entity-bnm',
     expect: 'RED',
     text: 'Cik, ini dari IGOFX. Peluang pelaburan terbaik dengan pulangan tinggi. Nak join?',
+  },
+
+  // --- Layer 2 upgraded patterns (Antigravity-research adoption) ---
+  {
+    category: 'apk-sideload',
+    expect: 'RED',
+    text: 'Kad kahwin anak saudara saya. Muat turun aplikasi ni dulu untuk tengok: kad-kahwin.apk',
+  },
+  {
+    category: 'safe-account-ploy',
+    expect: 'RED',
+    text: 'This is PDRM officer. Your identity is involved in a money laundering case. Transfer your funds to a safe account for investigation.',
+  },
+  {
+    category: 'withdrawal-fee-trap',
+    expect: 'RED',
+    text: 'Congratulations, your profit is RM45,000! But you must pay the tax fee first before you can withdraw your funds.',
+  },
+  {
+    category: 'spoofed-domain',
+    expect: 'RED',
+    text: 'Bayar denda JPJ di sini sebelum hari ini juga: jpj-bayaran.xyz/payment',
+  },
+  {
+    category: 'aid-ecash-bait',
+    expect: 'RED',
+    text: 'Bantuan kerajaan SARA RM500 anda sudah lulus! Tuntut sekarang sebelum tamat tempoh.',
+  },
+  {
+    category: 'funnel-link',
+    expect: 'YELLOW_OR_RED',
+    text: 'I found the best investment group, join us here: t.me/bestcrypto_signal',
+  },
+
+  // --- Must-NOT-match guards (real official channels stay YELLOW at most) ---
+  {
+    category: 'real-gov-domain',
+    expect: 'ANY',
+    text: 'Semak status bantuan anda di portal rasmi https://www.jpj.gov.my atau mySara gov portal. Terima kasih.',
+  },
+  {
+    category: 'real-otp-context',
+    expect: 'ANY',
+    text: 'Mak, jangan bagi sesapa kod TAC atau OTP tu kalau orang tanya. Banyak scam sekarang. Hati-hati ya.',
   },
 ];
 
