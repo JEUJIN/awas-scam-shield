@@ -37,7 +37,7 @@ analyzeRouter.post('/analyze', async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error('analyze error:', err.message);
-    res.status(502).json({ error: 'AI analysis failed' });
+    res.status(502).json({ error: 'AI analysis failed', detail: err.message.slice(0, 300) });
   }
 });
 

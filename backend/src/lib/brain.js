@@ -169,7 +169,17 @@ async function callIlmu({ text, imageDataUrl }) {
   }
 
   const data = await res.json();
-  return normalizeVerdict(JSON.parse(data.choices[0].message.content));
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) {
+    throw new Error(`ILMU returned no content: ${JSON.stringify(data).slice(0, 200)}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    throw new Error(`ILMU returned non-JSON: ${content.slice(0, 200)}`);
+  }
+  return normalizeVerdict(parsed);
 }
 
 function normalizeVerdict(v) {
