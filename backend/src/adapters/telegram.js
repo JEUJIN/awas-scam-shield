@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import { processIncomingMessage } from '../routes/analyze.js';
 import { formatWhatsAppReply } from '../lib/replies.js';
+import { setUserLang, getUserLang } from '../lib/db.js';
 
 const TELEGRAM_API = 'https://api.telegram.org';
 const POLL_TIMEOUT_S = 25;
@@ -58,12 +59,18 @@ async function pollLoop(token, offset) {
   }
 }
 
-// Per-user reply language: chat id -> 'bm' | 'en' | 'cn'.
-// Defaults to the sender's Telegram client language; /lang sets it sticky.
-const userLangs = new Map();
+// Per-user reply language: persisted in the database (survives serverless
+// restarts). Defaults to the sender's Telegram client language; /lang sets
+// it sticky.
 
-function userLanguage(chatId, from) {
-  const saved = userLangs.get(String(chatId));
+const LANG_SWITCH_TEXT = {
+  bm: 'Bahasa balasan ditukar ke Bahasa Malaysia. 🇲🇾',
+  en: 'Reply language changed to English. 🇬🇧',
+  cn: '回复语言已更改为中文。 🇨🇳',
+};
+
+async function userLanguage(chatId, from) {
+  const saved = await getUserLang(String(chatId));
   if (saved) return saved;
   const code = from?.language_code ?? 'en';
   if (code.startsWith('ms')) return 'bm';
@@ -97,12 +104,12 @@ async function handleUpdate(token, update) {
     return sendMessage(token, chatId, helpText());
   }
 
-  // /lang bm|en|cn — sticky per-user reply language
+  // /lang bm|en|cn — sticky per-user reply language (persisted in DB)
   const langMatch = text.match(/^\/lang\s+(bm|en|ms|cn|zh)\b/i);
   if (langMatch) {
     const code = langMatch[1].toLowerCase();
     const norm = code === 'ms' ? 'bm' : code === 'zh' ? 'cn' : code;
-    userLangs.set(String(chatId), norm);
+    await setUserLang(String(chatId), norm);
     return sendMessage(token, chatId, LANG_SWITCH_TEXT[norm]);
   }
   if (/^\/lang\b/i.test(text)) {
@@ -113,7 +120,7 @@ async function handleUpdate(token, update) {
     );
   }
 
-  const lang = userLanguage(chatId, msg.from);
+  const lang = await userLanguage(chatId, msg.from);
 
   const result = await processIncomingMessage({
     platform: 'telegram',

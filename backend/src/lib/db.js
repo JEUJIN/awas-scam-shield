@@ -253,4 +253,46 @@ export async function adminStats() {
   };
 }
 
+// Per-user language preference (Telegram chat id -> 'bm'|'en'|'cn')
+export async function ensureUserLangTable() {
+  if (USE_POSTGRES) {
+    await pg.unsafe(`
+      CREATE TABLE IF NOT EXISTS user_langs (
+        chat_id TEXT PRIMARY KEY,
+        lang TEXT NOT NULL
+      )
+    `);
+  } else {
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS user_langs (
+        chat_id TEXT PRIMARY KEY,
+        lang TEXT NOT NULL
+      )
+    `);
+  }
+}
+
+export async function setUserLang(chatId, lang) {
+  await ensureUserLangTable();
+  if (USE_POSTGRES) {
+    await pg`
+      INSERT INTO user_langs (chat_id, lang) VALUES (${chatId}, ${lang})
+      ON CONFLICT (chat_id) DO UPDATE SET lang = ${lang}
+    `;
+    return;
+  }
+  sqlite.prepare(
+    'INSERT INTO user_langs (chat_id, lang) VALUES (?, ?) ON CONFLICT(chat_id) DO UPDATE SET lang = ?'
+  ).run(chatId, lang, lang);
+}
+
+export async function getUserLang(chatId) {
+  await ensureUserLangTable();
+  if (USE_POSTGRES) {
+    const rows = await pg`SELECT lang FROM user_langs WHERE chat_id = ${chatId} LIMIT 1`;
+    return rows[0]?.lang ?? null;
+  }
+  return sqlite.prepare('SELECT lang FROM user_langs WHERE chat_id = ?').get(chatId)?.lang ?? null;
+}
+
 export const dbMode = USE_POSTGRES ? 'postgres' : 'sqlite';
