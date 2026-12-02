@@ -22,9 +22,14 @@ export function formatWhatsAppReply(result) {
     `${emoji} ${header}`,
     '',
     result.explanation,
-    '',
-    `👉 ${result.advice}`,
   ];
+
+  if (result.evidence?.length) {
+    lines.push('', 'Evidence:');
+    result.evidence.forEach((e) => lines.push(`  • ${e}`));
+  }
+
+  lines.push('', `👉 ${result.advice}`);
 
   if (process.env.ILMU_API_KEY) {
     lines.push('', '_AWAS — Checked by AI. If unsure, ask your family first._');

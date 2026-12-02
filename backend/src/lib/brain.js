@@ -1,7 +1,14 @@
-// The brain of AWAS: calls ILMU-GLM-5.3 to judge whether a message is a scam.
-// Falls back to a clearly-marked MOCK verdict when no ILMU_API_KEY is set,
-// so the whole pipeline is testable before the key is dropped into .env.
-// Reply language is English by default (Malay support planned post-build-week).
+// The brain of AWAS: a three-layer verdict engine (see IMPLEMENTATION-PLAN.md 2b).
+//
+//   Layer 1 — Known-threat lookup (override power): instant RED with cited evidence.
+//   Layer 2 — Pattern signals (escalation power): can push verdicts up, never down.
+//   Layer 3 — ILMU-GLM-5.3 (the decider): the ONLY path to SAFE.
+//
+// Without ILMU_API_KEY the engine runs in warning mode: layers 1–2 work,
+// verdicts are capped at YELLOW (mock-labeled) — never GREEN.
+
+import { checkKnownThreats } from './threats.js';
+import { detectSignals } from './signals.js';
 
 const ILMU_MODEL = 'ilmu-glm-5.3';
 
@@ -35,11 +42,81 @@ Return STRICT JSON only, no markdown, no extra text:
   "advice": "<one short action in simple English, e.g. 'Do not pay. Do not click the link. Tell your family first.'>"
 }`;
 
+const RISK_ORDER = { YELLOW: 1, RED: 2 };
+const VERDICT_ORDER = { SAFE: 0, UNCLEAR: 1, SUSPICIOUS: 2, SCAM: 3 };
+
+/**
+ * Main entry: runs the three layers and merges conservatively.
+ * Returns { verdict, risk_level, scam_type, confidence, explanation, advice, evidence }.
+ */
 export async function analyzeMessage({ text, imageDataUrl = null }) {
-  if (!process.env.ILMU_API_KEY) {
-    return mockAnalyze(text);
+  // ---- Layer 1: known-threat lookup (override power) ----
+  const threat = checkKnownThreats(text ?? '');
+
+  if (threat.hit) {
+    return {
+      verdict: 'SCAM',
+      risk_level: 'RED',
+      scam_type: 'listed-entity',
+      confidence: 0.98,
+      explanation: `This message mentions something on an official government warning list: ${threat.evidence.join('; ')}. This is a known scam operation.`,
+      advice: 'Do not pay. Do not click any link. Report it to your family and the National Scam Response Centre (997).',
+      evidence: threat.evidence,
+    };
   }
 
+  // ---- Layer 3: the AI brain (proposes a verdict) ----
+  let proposal;
+  if (process.env.ILMU_API_KEY) {
+    proposal = await callIlmu({ text, imageDataUrl });
+  } else {
+    proposal = mockProposal(text);
+  }
+
+  // ---- Layer 2: signal escalation (never downgrades) ----
+  const { signals, benign } = detectSignals(text ?? '');
+  const strongCount = signals.filter((s) => s.strength === 'strong').length;
+
+  let { verdict, risk_level } = proposal;
+  const reasons = signals.map((s) => s.reason);
+
+  if (strongCount >= 2) {
+    verdict = escalateVerdict(verdict);
+    risk_level = escalateRisk(risk_level);
+  } else if (strongCount === 1) {
+    if (verdict === 'SAFE' || risk_level === 'GREEN') {
+      verdict = 'UNCLEAR';
+      risk_level = 'YELLOW';
+    }
+  }
+
+  // Mock mode invariant: no AI, no GREEN — warning mode only.
+  if (!process.env.ILMU_API_KEY && risk_level === 'GREEN') {
+    verdict = 'UNCLEAR';
+    risk_level = 'YELLOW';
+  }
+
+  return {
+    ...proposal,
+    verdict,
+    risk_level,
+    evidence: reasons,
+  };
+}
+
+function escalateVerdict(v) {
+  const order = VERDICT_ORDER[v] ?? 1;
+  const next = ['SAFE', 'UNCLEAR', 'SUSPICIOUS', 'SCAM'][Math.min(order + 1, 3)];
+  return next === 'SAFE' ? 'UNCLEAR' : next;
+}
+
+function escalateRisk(r) {
+  return r === 'GREEN' ? 'YELLOW' : 'RED';
+}
+
+// ---------------- ILMU-GLM-5.3 ----------------
+
+async function callIlmu({ text, imageDataUrl }) {
   const userContent = imageDataUrl
     ? [
         { type: 'text', text: `Message screenshot to analyze:\n${text ?? '(no caption)'}` },
@@ -70,8 +147,7 @@ export async function analyzeMessage({ text, imageDataUrl = null }) {
   }
 
   const data = await res.json();
-  const parsed = JSON.parse(data.choices[0].message.content);
-  return normalizeVerdict(parsed);
+  return normalizeVerdict(JSON.parse(data.choices[0].message.content));
 }
 
 function normalizeVerdict(v) {
@@ -85,69 +161,56 @@ function normalizeVerdict(v) {
     confidence: Math.min(Math.max(Number(v.confidence) || 0.5, 0), 1),
     explanation: v.explanation ?? '',
     advice: v.advice ?? 'Do not pay anything. Tell your family first.',
+    evidence: [],
   };
 }
 
-// Deterministic keyword-based mock used only when ILMU_API_KEY is missing.
-// Clearly marked in the reply so it is never mistaken for a real verdict.
-function mockAnalyze(text) {
+// ---------------- Mock proposal (warning mode, no key) ----------------
+
+function mockProposal(text) {
   const t = (text ?? '').toLowerCase();
-  const red = [
-    /tacs?\b|otp|kod pengesahan|one[- ]time password/,
-    /akaun (anda )?(dibekukan|disekat|disuspend|deactivat)/,
-    /denda|saman|warrant|polis|pdrm|lhdn|jkr\b|jpj|kastam/,
-    /bayar segera|segera|tunggu lambat|sebelum .*(?:petang|malam|jam)|dalam \d+ (jam|hari)/,
-    /menang|hadiah|lucky draw|bonus|claim|klik pautan|klik link|bit\.ly|tinyurl|\.(xyz|online|info|club)\b|http/,
-    /pinjaman|modal|kerja sambilan|like video|part[- ]?time job/,
-    /bank (officer|pegawai|negara|islam|rakyat|simpanan|maybank|cimb|ambank|hsbc|ocbc)/,
-    /transfer (sekarang|ke akaun|rm|wang)/,
-    /nombor akaun|no akaun|atm|kad pengenalan|ic number|verify your identity/,
-    // mule account / easy-money recruitment
-    /pinjam(kan)? (akaun|bank)|komisen|mule|no risk.*legal|untung mudah|duit mudah/,
-    // investment / guaranteed returns
-    /guarantee|pulangan|pelaburan|trading platform| untung \d+|dapat rm\d+.*(seminggu|sehari|sebulan)/,
-    // love scam openers
-    /\bdear\b|my love|special connection|offshore project|widow(er)?\b|engineer from (london|us|uk)/,
-  ];
-  const isRed = red.some((re) => re.test(t));
-  const isBenign =
-    /mak|ayah|nak|tok|wan|nenek|salam|assalam|jumaat|solat|makan|kuih|nasi|rumah|cucu/.test(t) ||
-    /meeting|reminder|appointment|team|office|class|assignment|schedule|reservation/.test(t) ||
-    /delivered|order|shopee|lazada|tracking|parcel .* (sudah|has)/.test(t) ||
-    /futsal|badminton|makan angin|penang|sabtu|esok|jumpa/.test(t);
+  const { signals } = detectSignals(text ?? '');
+  const strong = signals.filter((s) => s.strength === 'strong').length;
+  const weak = signals.length - strong;
 
   let verdict, risk_level, explanation, advice, scam_type = null;
 
-  if (isRed) {
-    verdict = 'SCAM';
-    risk_level = 'RED';
-    scam_type = t.includes('denda') || t.includes('saman') || t.includes('jpj')
-      ? 'fake-fine'
-      : /tacs?\b|otp|pengesahan/.test(t)
-        ? 'bank-impersonation'
-        : /menang|hadiah|lucky/.test(t)
-          ? 'prize-scam'
-          : 'urgency-scam';
-    explanation = '[MOCK] This message shows scam warning signs: it asks for urgent action, money, or personal details. Authorities and banks never ask for payments or TAC codes through WhatsApp.';
-    advice = '[MOCK] Do not pay. Do not click the link. Tell your family first.';
-  } else if (isBenign && !isRed) {
-    verdict = 'SAFE';
-    risk_level = 'GREEN';
-    explanation = '[MOCK] This looks like a normal personal message. No scam signs detected.';
-    advice = '[MOCK] Looks safe. If unsure, ask your family first.';
-  } else {
+  const isMule = /pinjam(kan)? (akaun|bank)|komisen|mule/.test(t);
+  const isInvest = /guarantee|trading platform|pelaburan|crypto/.test(t);
+  const isLove = /\bdear\b|special connection|offshore project/.test(t);
+
+  if (signals.length === 0) {
     verdict = 'UNCLEAR';
     risk_level = 'YELLOW';
-    explanation = '[MOCK] This message is not clear enough to judge. Better to be careful.';
+    explanation = '[MOCK] This message is not clear enough to judge without the AI. Better to be careful.';
     advice = '[MOCK] Do not pay anything yet. Show it to your family to check together.';
+  } else {
+    // Mock calibration: any strong signal, or a strong-ish weak-signal mix,
+    // reads as a scam to a careful human — the mock mirrors that bias.
+    const strongSignals = signals.filter((s) => s.strength === 'strong');
+    verdict =
+      strongSignals.length >= 1 || weak >= 1 || strong + weak >= 2 ? 'SCAM' : 'UNCLEAR';
+    risk_level = verdict === 'SCAM' ? 'RED' : 'YELLOW';
+    scam_type = isMule
+      ? 'mule-recruitment'
+      : isInvest
+        ? 'investment-scam'
+        : isLove
+          ? 'love-scam'
+          : verdict === 'SCAM'
+            ? 'urgency-scam'
+            : null;
+    explanation = `[MOCK] This message shows scam warning signs (${signals.map((s) => s.reason).join(', ')}). The real AI verdict activates when the ILMU API key is set.`;
+    advice = '[MOCK] Do not pay. Do not click the link. Tell your family first.';
   }
 
   return {
     verdict,
     risk_level,
     scam_type,
-    confidence: isRed || isBenign ? 0.6 : 0.3,
+    confidence: verdict === 'SCAM' ? 0.6 : 0.4,
     explanation,
     advice,
+    evidence: [],
   };
 }

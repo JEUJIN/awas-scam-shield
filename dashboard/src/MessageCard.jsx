@@ -66,6 +66,27 @@ export default function MessageCard({ msg }) {
             {msg.explanation}
           </p>
         )}
+        {(() => {
+          let evidence = [];
+          try {
+            evidence = msg.evidence ? JSON.parse(msg.evidence) : [];
+          } catch {
+            evidence = [];
+          }
+          return evidence.length > 0 ? (
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {evidence.map((e, i) => (
+                <span
+                  key={i}
+                  className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600"
+                  title={e}
+                >
+                  ⚠️ {e.length > 40 ? `${e.slice(0, 40)}…` : e}
+                </span>
+              ))}
+            </div>
+          ) : null;
+        })()}
         {msg.advice && (
           <p className="text-slate-600">
             <span className="font-semibold text-slate-700">Advice: </span>
