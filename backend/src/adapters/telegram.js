@@ -58,6 +58,25 @@ async function pollLoop(token, offset) {
   }
 }
 
+// Per-user reply language: chat id -> 'bm' | 'en' | 'cn'.
+// Defaults to the sender's Telegram client language; /lang sets it sticky.
+const userLangs = new Map();
+
+function userLanguage(chatId, from) {
+  const saved = userLangs.get(String(chatId));
+  if (saved) return saved;
+  const code = from?.language_code ?? 'en';
+  if (code.startsWith('ms')) return 'bm';
+  if (code.startsWith('zh')) return 'cn';
+  return 'en';
+}
+
+const LANG_SWITCH_TEXT = {
+  bm: 'Bahasa balasan ditukar ke Bahasa Malaysia. 🇲🇾',
+  en: 'Reply language changed to English. 🇬🇧',
+  cn: '回复语言已更改为中文。 🇨🇳',
+};
+
 async function handleUpdate(token, update) {
   const msg = update.message;
   if (!msg) return;
@@ -78,11 +97,30 @@ async function handleUpdate(token, update) {
     return sendMessage(token, chatId, helpText());
   }
 
+  // /lang bm|en|cn — sticky per-user reply language
+  const langMatch = text.match(/^\/lang\s+(bm|en|ms|cn|zh)\b/i);
+  if (langMatch) {
+    const code = langMatch[1].toLowerCase();
+    const norm = code === 'ms' ? 'bm' : code === 'zh' ? 'cn' : code;
+    userLangs.set(String(chatId), norm);
+    return sendMessage(token, chatId, LANG_SWITCH_TEXT[norm]);
+  }
+  if (/^\/lang\b/i.test(text)) {
+    return sendMessage(
+      token,
+      chatId,
+      'Language / Bahasa / 语言:\n/lang bm — Bahasa Malaysia\n/lang en — English\n/lang cn — 中文'
+    );
+  }
+
+  const lang = userLanguage(chatId, msg.from);
+
   const result = await processIncomingMessage({
     platform: 'telegram',
     sender: String(chatId),
     text: text || null,
     imageDataUrl,
+    replyLang: lang,
   });
 
   await sendMessage(token, chatId, formatWhatsAppReply(result));

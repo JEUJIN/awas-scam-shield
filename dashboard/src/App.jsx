@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { STRINGS, detectLanguage } from './i18n.js'
+import LanguageToggle from './LanguageToggle.jsx'
 
 const POLL_MS = 5000
 
@@ -21,6 +23,17 @@ function PlainStat({ emoji, value, label, tone }) {
 function App() {
   const [messages, setMessages] = useState([])
   const [error, setError] = useState(null)
+  const [lang, setLang] = useState(() => {
+    const detected = detectLanguage();
+    localStorage.setItem('awas_lang', detected);
+    return detected;
+  });
+  const t = STRINGS[lang];
+
+  function changeLang(code) {
+    localStorage.setItem('awas_lang', code);
+    setLang(code);
+  }
 
   async function load() {
     try {
@@ -29,14 +42,15 @@ function App() {
       setMessages(await res.json())
       setError(null)
     } catch (err) {
-      setError(`Cannot reach AWAS (${err.message})`)
+      setError(`${t.errorReach} (${err.message})`)
     }
   }
 
   useEffect(() => {
     load()
-    const t = setInterval(load, POLL_MS)
-    return () => clearInterval(t)
+    const t2 = setInterval(load, POLL_MS)
+    return () => clearInterval(t2)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const total = messages.length
@@ -44,10 +58,13 @@ function App() {
   const suspicious = messages.filter((m) => m.verdict === 'SUSPICIOUS').length
 
   const verdictLabel = (v) =>
-    v === 'SCAM' ? '🔴 Danger — scam'
-    : v === 'SUSPICIOUS' ? '🟡 Be careful'
-    : v === 'SAFE' ? '🟢 Safe'
-    : '🟡 Not sure — check with family'
+    v === 'SCAM' ? t.verdictScam
+    : v === 'SUSPICIOUS' ? t.verdictSuspicious
+    : v === 'SAFE' ? t.verdictSafe
+    : t.verdictUnclear
+
+  const platformLabel = (p) =>
+    p === 'whatsapp' ? t.whatsapp : p === 'telegram' ? t.telegram : t.website
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -58,15 +75,18 @@ function App() {
             <span className="text-5xl" role="img" aria-label="AWAS shield">🛡️</span>
             <div>
               <h1 className="text-3xl font-extrabold text-slate-800">AWAS</h1>
-              <p className="text-lg text-slate-600">Your family is protected from scams</p>
-              <p className="text-sm text-slate-400">Updates automatically · Jom Bina Hackathon</p>
+              <p className="text-lg text-slate-600">{t.tagline}</p>
+              <p className="text-sm text-slate-400">{t.autoRefresh}</p>
             </div>
-            <Link
-              to="/admin"
-              className="ml-auto self-start rounded-full bg-slate-100 px-4 py-1.5 text-sm font-semibold text-slate-500 hover:bg-slate-200"
-            >
-              🔐 Admin
-            </Link>
+            <div className="ml-auto flex items-center gap-2 self-start">
+              <LanguageToggle lang={lang} onChange={changeLang} />
+              <Link
+                to="/admin"
+                className="rounded-full bg-slate-100 px-4 py-1.5 text-sm font-semibold text-slate-500 hover:bg-slate-200"
+              >
+                🔐 {t.admin}
+              </Link>
+            </div>
           </div>
         </div>
       </header>
@@ -80,43 +100,40 @@ function App() {
 
         {/* This week in plain words */}
         <section>
-          <h2 className="mb-3 text-xl font-bold text-slate-800">This week</h2>
+          <h2 className="mb-3 text-xl font-bold text-slate-800">{t.thisWeek}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <PlainStat emoji="📨" value={total} label="checked" tone="slate" />
-            <PlainStat emoji="🚨" value={scams} label="scams caught" tone="red" />
-            <PlainStat emoji="⚠️" value={suspicious} label="be careful" tone="yellow" />
-            <PlainStat emoji="🛡️" value={scams + suspicious} label="blocked" tone="green" />
+            <PlainStat emoji="📨" value={total} label={t.checked} tone="slate" />
+            <PlainStat emoji="🚨" value={scams} label={t.scamsCaught} tone="red" />
+            <PlainStat emoji="⚠️" value={suspicious} label={t.beCareful} tone="yellow" />
+            <PlainStat emoji="🛡️" value={scams + suspicious} label={t.blocked} tone="green" />
           </div>
           {total === 0 && !error && (
             <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-lg text-slate-500">
-              No messages yet. Forward a suspicious message to the AWAS bot
-              and it will appear here.
+              {t.noMessages}
             </p>
           )}
         </section>
 
         {/* Recent messages — full content, plain language */}
         <section>
-          <h2 className="mb-3 text-xl font-bold text-slate-800">Messages checked for your family</h2>
-          <p className="mb-3 text-sm text-slate-500">
-            Every message a family member sends to the AWAS bot is checked and shown here.
-          </p>
+          <h2 className="mb-3 text-xl font-bold text-slate-800">{t.messagesTitle}</h2>
+          <p className="mb-3 text-sm text-slate-500">{t.messagesSub}</p>
           <div className="space-y-3">
             {messages.map((msg) => (
               <div key={msg.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-bold text-slate-800">{verdictLabel(msg.verdict)}</span>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
-                    {msg.platform === 'whatsapp' ? 'WhatsApp' : msg.platform === 'telegram' ? 'Telegram' : 'Website'}
+                    {platformLabel(msg.platform)}
                   </span>
                   <span className="ml-auto text-xs text-slate-400">{msg.created_at?.slice(0, 16)}</span>
                 </div>
                 <p className="mt-3 rounded-xl bg-slate-50 p-3 text-base text-slate-700">
                   {msg.content_type === 'image' && '📷 '}
-                  {msg.content ?? <span className="italic text-slate-400">(screenshot only)</span>}
+                  {msg.content ?? <span className="italic text-slate-400">{t.screenshotOnly}</span>}
                 </p>
                 {msg.explanation && (
-                  <p className="mt-2 text-base text-slate-600"><span className="font-semibold">Why: </span>{msg.explanation}</p>
+                  <p className="mt-2 text-base text-slate-600"><span className="font-semibold">{t.why}</span>{msg.explanation}</p>
                 )}
                 {msg.advice && (
                   <p className="mt-1 text-base text-slate-600">👉 {msg.advice}</p>
@@ -128,34 +145,31 @@ function App() {
 
         {/* One-gesture how-to */}
         <section className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5">
-          <h2 className="text-xl font-bold text-emerald-900">How your family uses AWAS</h2>
+          <h2 className="text-xl font-bold text-emerald-900">{t.howToTitle}</h2>
           <ol className="mt-3 list-decimal list-inside space-y-2 text-lg text-emerald-900">
-            <li>See a suspicious message? <strong>Press and hold it</strong> in WhatsApp or Telegram.</li>
-            <li><strong>Forward</strong> it to the AWAS bot.</li>
-            <li>Wait a few seconds — AWAS replies:
-              <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-sm font-semibold text-red-700">🔴 Danger</span>
-              <span className="ml-1 rounded-full bg-yellow-100 px-2 py-0.5 text-sm font-semibold text-yellow-800">🟡 Be careful</span>
-              <span className="ml-1 rounded-full bg-green-100 px-2 py-0.5 text-sm font-semibold text-green-700">🟢 Safe</span>
+            <li>{t.howTo1}</li>
+            <li><strong>{t.howTo2}</strong></li>
+            <li>{t.howTo3}
+              <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-sm font-semibold text-red-700">{t.verdictScam}</span>
+              <span className="ml-1 rounded-full bg-yellow-100 px-2 py-0.5 text-sm font-semibold text-yellow-800">{t.verdictSuspicious}</span>
+              <span className="ml-1 rounded-full bg-green-100 px-2 py-0.5 text-sm font-semibold text-green-700">{t.verdictSafe}</span>
             </li>
           </ol>
-          <p className="mt-3 text-base text-emerald-800">
-            That's it. No app to install, nothing to learn. AWAS checks every message
-            against official Malaysian scam lists and AI.
-          </p>
+          <p className="mt-3 text-base text-emerald-800">{t.howToEnd}</p>
         </section>
 
         {/* Setup guide with direct Telegram connect button */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-xl font-bold text-slate-800">Set up AWAS on your phone</h2>
-          <p className="mt-1 text-sm text-slate-500">One-time setup, 1 minute. Works for every family member.</p>
+          <h2 className="text-xl font-bold text-slate-800">{t.setupTitle}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t.setupSub}</p>
 
           {/* Telegram card — live */}
           <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-4">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-3xl">✈️</span>
               <div>
-                <h3 className="text-lg font-bold text-sky-900">Telegram — recommended</h3>
-                <p className="text-sm text-sky-800">Fully working: instant AI verdicts with explanations.</p>
+                <h3 className="text-lg font-bold text-sky-900">{t.telegramRecommended}</h3>
+                <p className="text-sm text-sky-800">{t.telegramDesc}</p>
               </div>
               <a
                 href="https://t.me/awas_scam_checker_bot"
@@ -163,19 +177,15 @@ function App() {
                 rel="noopener noreferrer"
                 className="ml-auto rounded-xl bg-sky-500 px-5 py-2.5 text-base font-bold text-white shadow-sm hover:bg-sky-600"
               >
-                ✈️ Open Telegram Bot
+                {t.openTelegramBot}
               </a>
             </div>
             <details className="mt-3 text-base text-sky-900">
-              <summary className="cursor-pointer font-semibold">Show me the steps</summary>
+              <summary className="cursor-pointer font-semibold">{t.showSteps}</summary>
               <ol className="mt-2 list-decimal list-inside space-y-1.5 pl-1">
-                <li>Tap <strong>Open Telegram Bot</strong> (or search <strong>@awas_scam_checker_bot</strong> in Telegram).</li>
-                <li>Tap <strong>START</strong> at the bottom of the chat.</li>
-                <li>Send any message — e.g. <em>"hai"</em> — to say hello.</li>
-                <li>From now on: <strong>press and hold</strong> a suspicious message → <strong>Forward</strong> → choose AWAS.</li>
-                <li>The verdict arrives in seconds. Done!</li>
+                {t.telegramSteps.map((s, i) => <li key={i}>{s}</li>)}
               </ol>
-              <p className="mt-2 text-sm">Tip for elders: the AWAS chat stays pinned in their Telegram — one tap to open, one gesture to check.</p>
+              <p className="mt-2 text-sm">{t.telegramTip}</p>
             </details>
           </div>
 
@@ -184,18 +194,16 @@ function App() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-3xl">💬</span>
               <div>
-                <h3 className="text-lg font-bold text-slate-700">WhatsApp</h3>
-                <p className="text-sm text-slate-600">Message capture is live — replies are coming post-hackathon (trial account limits custom replies).</p>
+                <h3 className="text-lg font-bold text-slate-700">{t.whatsappTitle}</h3>
+                <p className="text-sm text-slate-600">{t.whatsappDesc}</p>
               </div>
             </div>
             <details className="mt-3 text-base text-slate-700">
-              <summary className="cursor-pointer font-semibold">Show me the steps</summary>
+              <summary className="cursor-pointer font-semibold">{t.showSteps}</summary>
               <ol className="mt-2 list-decimal list-inside space-y-1.5 pl-1">
-                <li>Save this number as a contact: <strong>+1 737 221 2163</strong> (name it "AWAS").</li>
-                <li>Send <strong>join twilio-trial</strong> once from WhatsApp.</li>
-                <li>Forward suspicious messages to AWAS — every message is checked and appears on this dashboard.</li>
+                {t.whatsappSteps.map((s, i) => <li key={i}>{s}</li>)}
               </ol>
-              <p className="mt-2 text-sm">What works now: messages are analyzed by the same AI and shown to the family here. Automatic chat replies arrive when we upgrade the WhatsApp plan.</p>
+              <p className="mt-2 text-sm">{t.whatsappNote}</p>
             </details>
           </div>
 
@@ -204,21 +212,21 @@ function App() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-3xl">🖥️</span>
               <div>
-                <h3 className="text-lg font-bold text-slate-700">Check without any app</h3>
-                <p className="text-sm text-slate-600">Copy-paste a message into our checker on the Admin page.</p>
+                <h3 className="text-lg font-bold text-slate-700">{t.webCheckTitle}</h3>
+                <p className="text-sm text-slate-600">{t.webCheckDesc}</p>
               </div>
               <Link
                 to="/admin"
                 className="ml-auto rounded-xl bg-slate-700 px-5 py-2.5 text-base font-bold text-white hover:bg-slate-800"
               >
-                Open checker
+                {t.openChecker}
               </Link>
             </div>
           </div>
         </section>
 
         <footer className="pt-2 text-center text-sm text-slate-400">
-          AWAS · Anti-Scam Watch & Alert System · built for Jom Bina Hackathon
+          {t.footer}
         </footer>
       </main>
     </div>

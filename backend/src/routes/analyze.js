@@ -18,7 +18,7 @@ analyzeRouter.post('/analyze', async (req, res) => {
       imageDataUrl = await fetchImageAsDataUrl(image_url);
     }
 
-    const result = await analyzeMessage({ text, imageDataUrl });
+    const result = await analyzeMessage({ text, imageDataUrl, replyLang });
 
     // Log web checks too (attempts via web vs bots), including their verdict
     try {
@@ -42,7 +42,7 @@ analyzeRouter.post('/analyze', async (req, res) => {
 });
 
 // Full pipeline used by chat adapters: persist + analyze + persist verdict.
-export async function processIncomingMessage({ platform, sender, text, imageDataUrl, imagePath }) {
+export async function processIncomingMessage({ platform, sender, text, imageDataUrl, imagePath, replyLang }) {
   const id = await insertMessage({
     platform,
     sender,

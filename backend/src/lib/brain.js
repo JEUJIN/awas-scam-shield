@@ -39,9 +39,11 @@ Return STRICT JSON only, no markdown, no extra text:
   "risk_level": "RED" | "YELLOW" | "GREEN",
   "scam_type": "<short-kebab-case-tag or null>",
   "confidence": 0.0-1.0,
-  "explanation": "<2-3 short sentences in SIMPLE ENGLISH, warm tone, for an elderly person. Explain WHY it looks like a scam: e.g. 'Banks never ask for your TAC code through WhatsApp.'>",
-  "advice": "<one short action in simple English, e.g. 'Do not pay. Do not click the link. Tell your family first.'>"
+  "explanation": "<2-3 short sentences in <REPLY_LANGUAGE>, warm tone, for an elderly person. Explain WHY it looks like a scam: e.g. 'Banks never ask for your TAC code through WhatsApp.'>",
+  "advice": "<one short action in <REPLY_LANGUAGE>, e.g. 'Do not pay. Do not click the link. Tell your family first.'>"
 }`;
+
+const LANG_NAMES = { bm: 'Bahasa Malaysia (simple, warm tone)', en: 'simple English', cn: '简体中文（简单、亲切）' };
 
 const RISK_ORDER = { YELLOW: 1, RED: 2 };
 const VERDICT_ORDER = { SAFE: 0, UNCLEAR: 1, SUSPICIOUS: 2, SCAM: 3 };
@@ -50,7 +52,9 @@ const VERDICT_ORDER = { SAFE: 0, UNCLEAR: 1, SUSPICIOUS: 2, SCAM: 3 };
  * Main entry: runs the three layers and merges conservatively.
  * Returns { verdict, risk_level, scam_type, confidence, explanation, advice, evidence }.
  */
-export async function analyzeMessage({ text, imageDataUrl = null }) {
+
+
+export async function analyzeMessage({ text, imageDataUrl = null, replyLang = 'en' }) {
   // ---- Layer 1: known-threat lookup (override power) ----
   const threat = await checkKnownThreats(text ?? '');
 
@@ -68,8 +72,9 @@ export async function analyzeMessage({ text, imageDataUrl = null }) {
 
   // ---- Layer 3: the AI brain (proposes a verdict) ----
   let proposal;
+  const replyLanguage = LANG_NAMES[replyLang] ? replyLang : 'en';
   if (process.env.ILMU_API_KEY) {
-    proposal = await callIlmu({ text, imageDataUrl });
+    proposal = await callIlmu({ text, imageDataUrl, replyLang: replyLanguage });
   } else {
     proposal = mockProposal(text);
   }
@@ -139,7 +144,12 @@ function escalateRisk(r) {
 
 // ---------------- ILMU-GLM-5.3 ----------------
 
-async function callIlmu({ text, imageDataUrl }) {
+async function callIlmu({ text, imageDataUrl, replyLang = 'en' }) {
+  const replyLanguage = LANG_NAMES[replyLang] ? replyLang : 'en';
+  const system = SYSTEM_PROMPT.replace(
+    '<REPLY_LANGUAGE>',
+    LANG_NAMES[replyLanguage]
+  );
   const userContent = imageDataUrl
     ? [
         { type: 'text', text: `Message screenshot to analyze:\n${text ?? '(no caption)'}` },
@@ -158,7 +168,7 @@ async function callIlmu({ text, imageDataUrl }) {
       temperature: 0.1,
       response_format: { type: 'json_object' },
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'system', content: system },
         { role: 'user', content: userContent },
       ],
     }),
