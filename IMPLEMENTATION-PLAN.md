@@ -324,6 +324,44 @@ and any evidence from Malaysian scam-report trends you know of.
 
 ---
 
+## 5b. UI Redesign — Family view vs Admin view (audience split)
+
+**Product insight (user's own):** the dashboard currently mixes two audiences. The "Try it yourself" panel and "Detection accuracy" runner are *judge-demo artifacts*, not user features. The real product serves:
+1. **Grandma** — never opens the website; her only interface is WhatsApp/Telegram
+2. **Family members** — open the site occasionally to *check on grandma*: is she being targeted? what scams are hitting the family?
+
+**New structure — two faces, one site:**
+
+```
+/            → FAMILY VIEW (default, calm, grandma-friendly)
+                  - Hero: "Grandma is protected 🛡️" status
+                  - This-week summary in plain words ("2 scams blocked this week")
+                  - Recent messages WITH FULL CONTENT (family must see exactly
+                    what was sent to grandma — flagged scams show verdict emoji,
+                    the original message text, short explanation, date;
+                    keep full stats visible: checks count, scams caught,
+                    scams-per-day)
+                  - One-gesture how-to card (forward → AWAS on WhatsApp/Telegram)
+                  - Language option: added later (BM-first planned)
+/admin       → OWNER + JUDGES (technical)
+                  - Login (password from .env) wraps everything
+                  - Usage stats (users, attempts by channel, scams/day)
+                  - Try-it-yourself panel (moved here)
+                  - Detection accuracy runner (moved here, 33-case suite)
+```
+
+**Design principles for the family view:**
+- Huge text, minimal jargon — "2 scams blocked this week" not "verdict distribution"
+- Traffic-light language everywhere: 🟢 Safe / 🟡 Be careful / 🔴 Danger
+- Reassuring tone — the #1 emotion is "your family is protected", not alarm
+- WhatsApp-first instruction card; high contrast; few items per screen
+- Family sees message CONTENT + STATS (explicit user decision) — transparency about what was sent to grandma is the point of the dashboard
+- Demo panels (Try/accuracy) live in /admin only; family view stays clean
+
+**Post-hackathon language roadmap:** BM-first with English secondary (language toggle), then more languages.
+
+---
+
 ## Risks & Mitigations
 
 | Risk | Mitigation |
