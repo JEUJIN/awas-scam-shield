@@ -11,6 +11,7 @@ import { checkKnownThreats } from './threats.js';
 import { detectSignals } from './signals.js';
 
 const ILMU_MODEL = process.env.ILMU_MODEL ?? 'ilmu-glm-5.3';
+const ILMU_BASE = process.env.ILMU_API_URL ?? 'https://api.ilmu.ai/v1';
 
 const SYSTEM_PROMPT = `You are AWAS, a scam-detection assistant protecting elderly Malaysians.
 
@@ -146,7 +147,7 @@ async function callIlmu({ text, imageDataUrl }) {
       ]
     : `Message to analyze:\n${text}`;
 
-  const res = await fetch(`${process.env.ILMU_API_URL}/chat/completions`, {
+  const res = await fetch(`${ILMU_BASE}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
