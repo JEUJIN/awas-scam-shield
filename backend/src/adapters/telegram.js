@@ -1,6 +1,7 @@
 // Telegram bot adapter — proves the "one brain, many chat apps" platform story.
 // Uses long polling (getUpdates) so it works without a public webhook URL,
 // ideal for local dev and the hackathon demo.
+import { Router } from 'express';
 import { processIncomingMessage } from '../routes/analyze.js';
 import { formatWhatsAppReply } from '../lib/replies.js';
 
@@ -9,6 +10,20 @@ const POLL_TIMEOUT_S = 25;
 
 let polling = false;
 
+// Webhook router — used in production (Vercel): Telegram pushes updates here.
+export const telegramWebhookRouter = Router();
+
+telegramWebhookRouter.post('/webhook/telegram', async (req, res) => {
+  try {
+    await handleUpdate(process.env.TELEGRAM_BOT_TOKEN, req.body);
+  } catch (err) {
+    console.error('telegram webhook error:', err.message);
+  }
+  // Always 200 quickly so Telegram doesn't retry indefinitely
+  res.json({ ok: true });
+});
+
+// Polling — local dev only (started by server.js when no webhook is set).
 export function startTelegramBot() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {

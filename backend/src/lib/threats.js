@@ -68,29 +68,30 @@ const normalizeName = (name) =>
     .trim();
 
 /**
- * Layer 1 lookup. Returns { hit: true, evidence: [...] } or { hit: false }.
+ * Layer 1 lookup (async — DB may be Postgres in production).
+ * Returns evidence string[] — empty when no listed identifier is present.
  * Only exact matches against normalized list values count — no fuzzy
  * guessing, because a false "listed" claim would be a false accusation.
  */
-export function checkKnownThreats(text) {
+export async function checkKnownThreats(text) {
   const evidence = [];
 
   for (const url of extractUrls(text)) {
-    const threat = lookupThreat(url);
+    const threat = await lookupThreat(url);
     if (threat) {
       evidence.push(`"${url}" matches ${threat.display_name} on the ${threat.source}`);
     }
   }
 
   for (const phone of extractPhones(text)) {
-    const threat = lookupThreat(phone);
+    const threat = await lookupThreat(phone);
     if (threat) {
       evidence.push(`phone number ${phone} is linked to ${threat.display_name} on the ${threat.source}`);
     }
   }
 
   for (const account of extractBankAccounts(text)) {
-    const threat = lookupThreat(account);
+    const threat = await lookupThreat(account);
     if (threat) {
       evidence.push(`account number ${account} is linked to ${threat.display_name} on the ${threat.source}`);
     }
@@ -100,7 +101,7 @@ export function checkKnownThreats(text) {
   // multi-word candidates always qualify.
   for (const candidate of extractNameCandidates(text)) {
     if (candidate.includes(' ') || candidate.length >= 5) {
-      const threat = lookupThreat(normalizeName(candidate));
+      const threat = await lookupThreat(normalizeName(candidate));
       if (threat) {
         evidence.push(`"${threat.display_name}" is on the ${threat.source}`);
       }

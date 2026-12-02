@@ -22,14 +22,14 @@ analyzeRouter.post('/analyze', async (req, res) => {
 
     // Log web checks too (attempts via web vs bots), including their verdict
     try {
-      const id = insertMessage({
+      const id = await insertMessage({
         platform: 'web',
         sender: null,
         content_type: imageDataUrl ? 'image' : 'text',
         content: text,
         image_path: null,
       });
-      updateVerdict(id, result);
+      await updateVerdict(id, result);
     } catch (e) {
       console.error('web log failed:', e.message);
     }
@@ -43,7 +43,7 @@ analyzeRouter.post('/analyze', async (req, res) => {
 
 // Full pipeline used by chat adapters: persist + analyze + persist verdict.
 export async function processIncomingMessage({ platform, sender, text, imageDataUrl, imagePath }) {
-  const id = insertMessage({
+  const id = await insertMessage({
     platform,
     sender,
     content_type: imageDataUrl ? 'image' : 'text',
@@ -66,6 +66,7 @@ export async function processIncomingMessage({ platform, sender, text, imageData
     };
   }
 
-  updateVerdict(id, result);
+  updateVerdict(id, result)
+    .catch((err) => console.error('verdict save failed:', err.message));
   return { id, ...result };
 }

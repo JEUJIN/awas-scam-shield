@@ -51,7 +51,7 @@ const VERDICT_ORDER = { SAFE: 0, UNCLEAR: 1, SUSPICIOUS: 2, SCAM: 3 };
  */
 export async function analyzeMessage({ text, imageDataUrl = null }) {
   // ---- Layer 1: known-threat lookup (override power) ----
-  const threat = checkKnownThreats(text ?? '');
+  const threat = await checkKnownThreats(text ?? '');
 
   if (threat.hit) {
     return {

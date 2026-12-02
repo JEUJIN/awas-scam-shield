@@ -3,8 +3,8 @@ import express from 'express';
 import { analyzeRouter } from './routes/analyze.js';
 import { adminRouter } from './routes/admin.js';
 import { whatsappRouter } from './adapters/whatsapp.js';
-import { startTelegramBot } from './adapters/telegram.js';
-import { listMessages } from './lib/db.js';
+import { startTelegramBot, telegramWebhookRouter } from './adapters/telegram.js';
+import { listMessages, dbMode } from './lib/db.js';
 import { runSuite } from './tests/suite.js';
 
 const app = express();
@@ -19,22 +19,20 @@ app.get('/health', (req, res) => {
     ok: true,
     service: 'awas-backend',
     ai: process.env.ILMU_API_KEY ? 'ilmu-glm-5.3' : 'mock',
+    db: dbMode,
   });
 });
 
 app.use('/', analyzeRouter);
 app.use('/', adminRouter);
 
-// Dashboard data endpoint
-app.get('/api/messages', (req, res) => {
-  const limit = Math.min(Number(req.query.limit ?? 100), 500);
-  res.json(listMessages(limit));
-});
+// Telegram webhook route (production); polling is used for local dev only
+app.use('/', telegramWebhookRouter);
 
 // Dashboard data endpoint
-app.get('/api/messages', (req, res) => {
+app.get('/api/messages', async (req, res) => {
   const limit = Math.min(Number(req.query.limit ?? 100), 500);
-  res.json(listMessages(limit));
+  res.json(await listMessages(limit));
 });
 
 // Test-suite report (used by the dashboard demo)
@@ -61,8 +59,18 @@ app.use((req, res, next) => {
 
 app.use('/', whatsappRouter);
 
-app.listen(PORT, () => {
-  console.log(`AWAS backend running on http://localhost:${PORT}`);
-  console.log(`AI mode: ${process.env.ILMU_API_KEY ? 'ILMU-GLM-5.3' : 'MOCK (set ILMU_API_KEY in .env)'}`);
-  startTelegramBot();
-});
+// Export the app for serverless deployment; listen only when run directly
+if (process.env.VERCEL !== '1') {
+  app.listen(PORT, () => {
+    console.log(`AWAS backend running on http://localhost:${PORT}`);
+    console.log(`AI mode: ${process.env.ILMU_API_KEY ? 'ILMU-GLM-5.3' : 'MOCK (set ILMU_API_KEY in .env)'}`);
+    console.log(`DB mode: ${dbMode}`);
+    if (!process.env.TELEGRAM_WEBHOOK_URL) {
+      startTelegramBot();
+    } else {
+      console.log('Telegram: webhook mode (TELEGRAM_WEBHOOK_URL set) — poller disabled');
+    }
+  });
+}
+
+export default app;

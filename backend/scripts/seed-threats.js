@@ -4,12 +4,12 @@
 //
 // Run: node scripts/seed-threats.js
 // The CSVs are one-time snapshots; re-download from opensanctions.org to refresh
-// (never a runtime dependency — the app reads only from SQLite).
+// (never a runtime dependency — the app reads only from the database, SQLite locally or Postgres on Neon).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { db, replaceThreats, threatCounts } from '../src/lib/db.js';
+import { replaceThreats, threatCounts } from '../src/lib/db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, '..', 'data', 'threats');
@@ -130,7 +130,7 @@ for (const { file, source } of SOURCES) {
   console.log(`${source}: ${rows.length} rows → ${added} identifiers`);
 }
 
-replaceThreats(threats);
+await replaceThreats(threats);
 console.log(`\nTotal identifiers in threats table: ${threats.length}`);
-console.table(threatCounts());
-db.close();
+console.table(await threatCounts());
+process.exit(0);

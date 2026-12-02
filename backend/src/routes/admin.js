@@ -4,7 +4,7 @@
 
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import { db } from '../lib/db.js';
+import { adminStats } from '../lib/db.js';
 
 export const adminRouter = Router();
 
@@ -19,7 +19,7 @@ function signToken(token) {
   return crypto.createHmac('sha256', secret).update(token).digest('hex');
 }
 
-// issued tokens: token → expiry (in-memory; restart logs everyone out)
+// issued tokens: signed token → expiry (in-memory; restart logs everyone out)
 const sessions = new Map();
 
 function issueSession() {
@@ -73,46 +73,11 @@ adminRouter.post('/admin/logout', (req, res) => {
 
 // --- Protected stats ---
 
-adminRouter.get('/admin/stats', requireAuth, (req, res) => {
-  const messages = db.prepare(`SELECT platform, sender, verdict, created_at FROM messages`).all();
-
-  // 1. Which users / phone numbers used the bots
-  const users = db.prepare(`
-    SELECT sender, platform,
-           COUNT(*) as checks,
-           SUM(CASE WHEN verdict IN ('SCAM','SUSPICIOUS') THEN 1 ELSE 0 END) as threats
-    FROM messages
-    WHERE platform IN ('whatsapp','telegram') AND sender IS NOT NULL
-    GROUP BY sender, platform
-    ORDER BY checks DESC
-  `).all();
-
-  // 2. Attempts by channel (web / whatsapp / telegram)
-  const attempts = db.prepare(`
-    SELECT platform, COUNT(*) as count
-    FROM messages
-    GROUP BY platform
-  `).all();
-
-  // 3. Scam messages detected per day (SCAM or SUSPICIOUS)
-  const perDay = db.prepare(`
-    SELECT date(created_at) as day,
-           COUNT(*) as total,
-           SUM(CASE WHEN verdict IN ('SCAM','SUSPICIOUS') THEN 1 ELSE 0 END) as scams
-    FROM messages
-    GROUP BY day
-    ORDER BY day DESC
-    LIMIT 30
-  `).all();
-
-  res.json({
-    totals: {
-      messages: messages.length,
-      scams: messages.filter((m) => m.verdict === 'SCAM').length,
-      suspicious: messages.filter((m) => m.verdict === 'SUSPICIOUS').length,
-    },
-    users,
-    attempts,
-    perDay,
-  });
+adminRouter.get('/admin/stats', requireAuth, async (req, res) => {
+  try {
+    res.json(await adminStats());
+  } catch (err) {
+    console.error('admin stats error:', err.message);
+    res.status(500).json({ error: 'stats failed' });
+  }
 });

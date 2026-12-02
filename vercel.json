@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd dashboard && npm install && npm run build",
+  "outputDirectory": "dashboard/dist",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/app" },
+    { "source": "/webhook/(.*)", "destination": "/api/app" },
+    { "source": "/health", "destination": "/api/app" },
+    { "source": "/analyze", "destination": "/api/app" },
+    { "source": "/admin/(.*)", "destination": "/api/app" }
+  ]
+}

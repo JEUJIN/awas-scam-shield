@@ -1,105 +1,181 @@
-import Database from 'better-sqlite3';
+// Dual-driver database layer:
+//   Production (Vercel + Neon): set DATABASE_URL (postgres) — persistent log
+//   Local dev: no DATABASE_URL — SQLite file, identical API
+//
+// All consumers use the exported functions; the driver choice is invisible.
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Render mounts a persistent disk at /data; absolute DATABASE_PATH wins,
-// otherwise relative paths resolve against the backend/ folder.
-const dbPath = process.env.DATABASE_PATH
-  ? path.isAbsolute(process.env.DATABASE_PATH)
-    ? process.env.DATABASE_PATH
-    : path.resolve(__dirname, '..', process.env.DATABASE_PATH)
-  : path.join(__dirname, '..', '..', 'data', 'awas.db');
+const USE_POSTGRES = !!process.env.DATABASE_URL;
 
-fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+// ---------------------------------------------------------------------------
+// SQLite driver (local dev)
+// ---------------------------------------------------------------------------
+let sqlite = null;
+let pg = null;
 
-export const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
+if (!USE_POSTGRES) {
+  const { default: Database } = await import('better-sqlite3');
+  const dataDir = path.join(__dirname, '..', '..', 'data');
+  const dbPath = process.env.DATABASE_PATH
+    ? path.isAbsolute(process.env.DATABASE_PATH)
+      ? process.env.DATABASE_PATH
+      : path.resolve(__dirname, '..', process.env.DATABASE_PATH)
+    : path.join(dataDir, 'awas.db');
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  sqlite = new Database(dbPath);
+  sqlite.pragma('journal_mode = WAL');
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    platform TEXT NOT NULL,            -- 'whatsapp' | 'telegram' | 'web'
-    sender TEXT,                       -- platform user id / phone
-    content_type TEXT NOT NULL,        -- 'text' | 'image'
-    content TEXT,                      -- message text, or image caption/description
-    image_path TEXT,                   -- local path when content_type='image'
-    verdict TEXT,                      -- 'SCAM' | 'SUSPICIOUS' | 'SAFE' | 'UNCLEAR'
-    risk_level TEXT,                   -- 'RED' | 'YELLOW' | 'GREEN'
-    scam_type TEXT,                    -- e.g. 'fake-fine', 'bank-impersonation'
-    confidence REAL,                   -- 0.0 - 1.0
-    explanation TEXT,                  -- elderly-friendly explanation
-    advice TEXT,                       -- short actionable advice
-    evidence TEXT,                     -- JSON array of evidence strings
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      platform TEXT NOT NULL,
+      sender TEXT,
+      content_type TEXT NOT NULL,
+      content TEXT,
+      image_path TEXT,
+      verdict TEXT,
+      risk_level TEXT,
+      scam_type TEXT,
+      confidence REAL,
+      explanation TEXT,
+      advice TEXT,
+      evidence TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at DESC);
 
-  CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at DESC);
-
-  -- Layer 1 known-threat lookup table (seeded from official lists)
-  CREATE TABLE IF NOT EXISTS threats (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    type TEXT NOT NULL,                -- 'entity' | 'domain' | 'phone' | 'email' | 'bank_account'
-    value TEXT NOT NULL,               -- normalized identifier (lowercase entity name, domain, digits)
-    display_name TEXT,                 -- original name for evidence display
-    source TEXT NOT NULL,              -- e.g. 'SC Investor Alert List (via OpenSanctions)'
-    date_added TEXT                    -- when the source listed it, if known
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_threats_value ON threats(value);
-  CREATE INDEX IF NOT EXISTS idx_threats_type ON threats(type);
-`);
-
-// Migration: add evidence column to pre-existing messages tables
-try {
-  db.prepare('ALTER TABLE messages ADD COLUMN evidence TEXT').run();
-} catch (err) {
-  if (!/duplicate column name/i.test(err.message)) throw err;
-}
-
-export function insertMessage({ platform, sender, content_type, content, image_path }) {
-  const stmt = db.prepare(`
-    INSERT INTO messages (platform, sender, content_type, content, image_path)
-    VALUES (?, ?, ?, ?, ?)
+    CREATE TABLE IF NOT EXISTS threats (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL,
+      value TEXT NOT NULL,
+      display_name TEXT,
+      source TEXT NOT NULL,
+      date_added TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_threats_value ON threats(value);
+    CREATE INDEX IF NOT EXISTS idx_threats_type ON threats(type);
   `);
-  const info = stmt.run(platform, sender ?? null, content_type, content ?? null, image_path ?? null);
-  return info.lastInsertRowid;
+
+  try {
+    sqlite.prepare('ALTER TABLE messages ADD COLUMN evidence TEXT').run();
+  } catch (err) {
+    if (!/duplicate column name/i.test(err.message)) throw err;
+  }
+} else {
+  const { default: postgres } = await import('postgres');
+  pg = postgres(process.env.DATABASE_URL, { max: 3, idle_timeout: 20 });
+  // Ensure schema exists (idempotent, safe to run on every cold start)
+  await pg.unsafe(`
+    CREATE TABLE IF NOT EXISTS messages (
+      id SERIAL PRIMARY KEY,
+      platform TEXT NOT NULL,
+      sender TEXT,
+      content_type TEXT NOT NULL,
+      content TEXT,
+      image_path TEXT,
+      verdict TEXT,
+      risk_level TEXT,
+      scam_type TEXT,
+      confidence REAL,
+      explanation TEXT,
+      advice TEXT,
+      evidence TEXT,
+      created_at TEXT NOT NULL DEFAULT (now()::text)
+    );
+    CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS threats (
+      id SERIAL PRIMARY KEY,
+      type TEXT NOT NULL,
+      value TEXT NOT NULL,
+      display_name TEXT,
+      source TEXT NOT NULL,
+      date_added TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_threats_value ON threats(value);
+    CREATE INDEX IF NOT EXISTS idx_threats_type ON threats(type);
+  `);
 }
 
-export function updateVerdict(id, { verdict, risk_level, scam_type, confidence, explanation, advice, evidence }) {
-  db.prepare(`
+// ---------------------------------------------------------------------------
+// Unified API (identical behavior on both drivers)
+// ---------------------------------------------------------------------------
+
+export async function insertMessage({ platform, sender, content_type, content, image_path }) {
+  if (USE_POSTGRES) {
+    const rows = await pg`
+      INSERT INTO messages (platform, sender, content_type, content, image_path)
+      VALUES (${platform}, ${sender ?? null}, ${content_type}, ${content ?? null}, ${image_path ?? null})
+      RETURNING id
+    `;
+    return rows[0].id;
+  }
+  const stmt = sqlite.prepare(
+    'INSERT INTO messages (platform, sender, content_type, content, image_path) VALUES (?, ?, ?, ?, ?)'
+  );
+  return stmt.run(platform, sender ?? null, content_type, content ?? null, image_path ?? null).lastInsertRowid;
+}
+
+export async function updateVerdict(id, { verdict, risk_level, scam_type, confidence, explanation, advice, evidence }) {
+  const evidenceJson = evidence ? JSON.stringify(evidence) : null;
+  if (USE_POSTGRES) {
+    await pg`
+      UPDATE messages
+      SET verdict = ${verdict}, risk_level = ${risk_level}, scam_type = ${scam_type},
+          confidence = ${confidence}, explanation = ${explanation}, advice = ${advice},
+          evidence = ${evidenceJson}
+      WHERE id = ${id}
+    `;
+    return;
+  }
+  sqlite.prepare(`
     UPDATE messages
     SET verdict = ?, risk_level = ?, scam_type = ?, confidence = ?, explanation = ?, advice = ?, evidence = ?
     WHERE id = ?
-  `).run(
-    verdict,
-    risk_level,
-    scam_type,
-    confidence,
-    explanation,
-    advice,
-    evidence ? JSON.stringify(evidence) : null,
-    id
-  );
+  `).run(verdict, risk_level, scam_type, confidence, explanation, advice, evidenceJson, id);
 }
 
-export function listMessages(limit = 100) {
-  return db.prepare(`
+export async function listMessages(limit = 100) {
+  if (USE_POSTGRES) {
+    return await pg`
+      SELECT id, platform, sender, content_type, content, verdict, risk_level,
+             scam_type, confidence, explanation, advice, evidence, created_at
+      FROM messages ORDER BY id DESC LIMIT ${limit}
+    `;
+  }
+  return sqlite.prepare(`
     SELECT id, platform, sender, content_type, content, verdict, risk_level,
            scam_type, confidence, explanation, advice, evidence, created_at
-    FROM messages
-    ORDER BY id DESC
-    LIMIT ?
+    FROM messages ORDER BY id DESC LIMIT ?
   `).all(limit);
 }
 
-// --- Layer 1: known-threat lookups ---
-
-export function replaceThreats(threats) {
-  const tx = db.transaction((rows) => {
-    db.prepare('DELETE FROM threats').run();
-    const stmt = db.prepare(
+export async function replaceThreats(threats) {
+  if (USE_POSTGRES) {
+    await pg`DELETE FROM threats`;
+    // batch insert in chunks of 500
+    for (let i = 0; i < threats.length; i += 500) {
+      const chunk = threats.slice(i, i + 500);
+      await pg`
+        INSERT INTO threats (type, value, display_name, source, date_added)
+        SELECT * FROM unnest(
+          ${chunk.map((t) => t.type)}::text[],
+          ${chunk.map((t) => t.value)}::text[],
+          ${chunk.map((t) => t.display_name)}::text[],
+          ${chunk.map((t) => t.source)}::text[],
+          ${chunk.map((t) => t.date_added ?? null)}::text[]
+        )
+      `;
+    }
+    return;
+  }
+  const tx = sqlite.transaction((rows) => {
+    sqlite.prepare('DELETE FROM threats').run();
+    const stmt = sqlite.prepare(
       'INSERT INTO threats (type, value, display_name, source, date_added) VALUES (?, ?, ?, ?, ?)'
     );
     for (const t of rows) {
@@ -109,12 +185,72 @@ export function replaceThreats(threats) {
   tx(threats);
 }
 
-export function lookupThreat(value) {
-  return db.prepare('SELECT * FROM threats WHERE value = ?').get(value);
+export async function lookupThreat(value) {
+  if (USE_POSTGRES) {
+    const rows = await pg`SELECT * FROM threats WHERE value = ${value} LIMIT 1`;
+    return rows[0] ?? undefined;
+  }
+  return sqlite.prepare('SELECT * FROM threats WHERE value = ?').get(value);
 }
 
-export function threatCounts() {
-  return db.prepare(`
-    SELECT source, COUNT(*) as count FROM threats GROUP BY source ORDER BY count DESC
-  `).all();
+export async function threatCounts() {
+  if (USE_POSTGRES) {
+    return await pg`SELECT source, COUNT(*) as count FROM threats GROUP BY source ORDER BY count DESC`;
+  }
+  return sqlite.prepare('SELECT source, COUNT(*) as count FROM threats GROUP BY source ORDER BY count DESC').all();
 }
+
+// Admin stats (was inline in routes/admin.js — moved here for driver parity)
+export async function adminStats() {
+  if (USE_POSTGRES) {
+    const totalsRows = await pg`
+      SELECT COUNT(*)::int as messages,
+             COUNT(*) FILTER (WHERE verdict = 'SCAM')::int as scams,
+             COUNT(*) FILTER (WHERE verdict = 'SUSPICIOUS')::int as suspicious
+      FROM messages
+    `;
+    const users = await pg`
+      SELECT sender, platform, COUNT(*)::int as checks,
+             COUNT(*) FILTER (WHERE verdict IN ('SCAM','SUSPICIOUS'))::int as threats
+      FROM messages
+      WHERE platform IN ('whatsapp','telegram') AND sender IS NOT NULL
+      GROUP BY sender, platform ORDER BY checks DESC
+    `;
+    const attempts = await pg`
+      SELECT platform, COUNT(*)::int as count FROM messages GROUP BY platform
+    `;
+    const perDay = await pg`
+      SELECT substring(created_at, 1, 10) as day,
+             COUNT(*)::int as total,
+             COUNT(*) FILTER (WHERE verdict IN ('SCAM','SUSPICIOUS'))::int as scams
+      FROM messages GROUP BY day ORDER BY day DESC LIMIT 30
+    `;
+    return { totals: totalsRows[0], users, attempts, perDay };
+  }
+  const messages = sqlite.prepare('SELECT platform, sender, verdict, created_at FROM messages').all();
+  const users = sqlite.prepare(`
+    SELECT sender, platform, COUNT(*) as checks,
+           SUM(CASE WHEN verdict IN ('SCAM','SUSPICIOUS') THEN 1 ELSE 0 END) as threats
+    FROM messages
+    WHERE platform IN ('whatsapp','telegram') AND sender IS NOT NULL
+    GROUP BY sender, platform ORDER BY checks DESC
+  `).all();
+  const attempts = sqlite.prepare('SELECT platform, COUNT(*) as count FROM messages GROUP BY platform').all();
+  const perDay = sqlite.prepare(`
+    SELECT date(created_at) as day, COUNT(*) as total,
+           SUM(CASE WHEN verdict IN ('SCAM','SUSPICIOUS') THEN 1 ELSE 0 END) as scams
+    FROM messages GROUP BY day ORDER BY day DESC LIMIT 30
+  `).all();
+  return {
+    totals: {
+      messages: messages.length,
+      scams: messages.filter((m) => m.verdict === 'SCAM').length,
+      suspicious: messages.filter((m) => m.verdict === 'SUSPICIOUS').length,
+    },
+    users,
+    attempts,
+    perDay,
+  };
+}
+
+export const dbMode = USE_POSTGRES ? 'postgres' : 'sqlite';
