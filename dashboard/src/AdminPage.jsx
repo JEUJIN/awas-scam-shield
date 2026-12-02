@@ -4,8 +4,6 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import TryPanel from './TryPanel.jsx';
-import AccuracyPanel from './AccuracyPanel.jsx';
 
 const PLATFORM_LABEL = {
   whatsapp: 'WhatsApp',
@@ -247,10 +245,6 @@ export default function AdminPage() {
                 </table>
               )}
             </div>
-
-            {/* Demo / technical panels (moved from family view) */}
-            <TryPanel />
-            <AccuracyPanel />
           </>
         )}
       </main>
