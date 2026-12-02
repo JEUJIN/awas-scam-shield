@@ -8,7 +8,7 @@ export const analyzeRouter = Router();
 
 analyzeRouter.post('/analyze', async (req, res) => {
   try {
-    const { text, image_data_url, image_url } = req.body ?? {};
+    const { text, image_data_url, image_url, lang } = req.body ?? {};
     if (!text && !image_data_url && !image_url) {
       return res.status(400).json({ error: 'Provide "text" and/or "image_data_url"/"image_url".' });
     }
@@ -18,7 +18,7 @@ analyzeRouter.post('/analyze', async (req, res) => {
       imageDataUrl = await fetchImageAsDataUrl(image_url);
     }
 
-    const result = await analyzeMessage({ text, imageDataUrl, replyLang });
+    const result = await analyzeMessage({ text, imageDataUrl, replyLang: lang });
 
     // Log web checks too (attempts via web vs bots), including their verdict
     try {
@@ -53,7 +53,7 @@ export async function processIncomingMessage({ platform, sender, text, imageData
 
   let result;
   try {
-    result = await analyzeMessage({ text, imageDataUrl });
+    result = await analyzeMessage({ text, imageDataUrl, replyLang });
   } catch (err) {
     console.error('analysis failed for message', id, err.message);
     result = {
