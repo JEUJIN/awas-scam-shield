@@ -1,12 +1,23 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd dashboard && npm install && npm run build",
-  "outputDirectory": "dashboard/dist",
+  "services": {
+    "awas-backend": {
+      "root": "backend",
+      "framework": "express",
+      "entrypoint": "api/index.js",
+      "installCommand": "npm install"
+    },
+    "dashboard": {
+      "root": "dashboard",
+      "framework": "vite"
+    }
+  },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/app" },
-    { "source": "/webhook/(.*)", "destination": "/api/app" },
-    { "source": "/health", "destination": "/api/app" },
-    { "source": "/analyze", "destination": "/api/app" },
-    { "source": "/admin/(.*)", "destination": "/api/app" }
+    { "source": "/api/(.*)", "destination": { "service": "awas-backend" } },
+    { "source": "/webhook/(.*)", "destination": { "service": "awas-backend" } },
+    { "source": "/health", "destination": { "service": "awas-backend" } },
+    { "source": "/analyze", "destination": { "service": "awas-backend" } },
+    { "source": "/admin/(.*)", "destination": { "service": "awas-backend" } },
+    { "source": "/(.*)", "destination": { "service": "dashboard" } }
   ]
 }
