@@ -125,6 +125,16 @@ function App() {
           <TryPanel />
         </section>
 
+        {/* Family alerts setup */}
+        <section className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-5">
+          <h2 className="text-xl font-bold text-amber-900">{t.alertsTitle}</h2>
+          <p className="mt-2 text-base text-amber-900">{t.alertsDesc}</p>
+          <ol className="mt-3 list-decimal list-inside space-y-1.5 text-lg text-amber-900">
+            {t.alertsSteps.map((s, i) => <li key={i}>{s}</li>)}
+          </ol>
+          <p className="mt-2 text-sm text-amber-800">{t.alertsNote}</p>
+        </section>
+
         {/* One-gesture how-to */}
         <section className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5">
           <h2 className="text-xl font-bold text-emerald-900">{t.howToTitle}</h2>

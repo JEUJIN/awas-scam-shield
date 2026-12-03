@@ -8,6 +8,35 @@
 
 import { processIncomingMessage } from '../routes/analyze.js';
 import { formatWhatsAppReply } from '../lib/replies.js';
+import { getSetting, setSetting } from '../lib/db.js';
+
+const TELEGRAM_API = 'https://api.telegram.org';
+
+const ALERT_I18N = {
+  en: (content) => `🚨 FAMILY ALERT — DANGEROUS SCAM DETECTED\n\nA message checked by AWAS was flagged as a likely scam:\n"${content.slice(0, 120)}${content.length > 120 ? '…' : ''}"\n\n👉 Tell your elders NOW: do not pay, do not click, do not share any codes.`,
+  bm: (content) => `🚨 AMARAN KELUARGA — SCAM BERBAHAYA DIPESAN\n\nSatu mesej yang disemak AWAS telah ditanda sebagai scam:\n"${content.slice(0, 120)}${content.length > 120 ? '…' : ''}"\n\n👉 Beritahu warga emas anda SEKARANG: jangan bayar, jangan klik, jangan berkongsi sebarang kod.`,
+  cn: (content) => `🚨 家庭警报 — 检测到危险骗局\n\nAWAS 检查的一条消息被标记为骗局：\n"${content.slice(0, 120)}${content.length > 120 ? '…' : ''}"\n\n👉 立即告诉您的长辈：不要付款、不要点击、不要提供任何验证码。`,
+};
+
+// RED verdicts captured via WhatsApp also alert the registered family group
+// (grandma's channel feeds the same alarm as Telegram).
+async function broadcastFamilyAlert(result, content) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const alertChatId = await getSetting('alert_chat_id');
+  if (!token || !alertChatId) return;
+  const lang = await getSetting('language', 'en');
+  const alertText = (ALERT_I18N[lang] ?? ALERT_I18N.en)(content ?? '(screenshot)');
+  try {
+    const res = await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: alertChatId, text: alertText }),
+    });
+    if (res.ok) console.log(`family alert (whatsapp capture) sent to chat ${alertChatId}`);
+  } catch (err) {
+    console.error('family alert failed:', err.message);
+  }
+}
 
 const TWILIO_BASE = 'https://api.twilio.com/2010-04-01/Accounts';
 
@@ -80,7 +109,14 @@ async function handleInbound(sid, msg) {
   });
 
   const reply = formatWhatsAppReply(result);
-  await sendWhatsAppReply(sid, from, reply);
+  await sendWhatsAppReply(sid, from, reply).catch(async (err) => {
+    // trial-template wall: the verdict is still logged + dashboarded; alert the family group regardless
+    console.error('whatsapp reply blocked (trial):', err.message);
+  });
+
+  if (result.risk_level === 'RED') {
+    await broadcastFamilyAlert(result, body);
+  }
 }
 
 async function sendWhatsAppReply(sid, to, text) {
