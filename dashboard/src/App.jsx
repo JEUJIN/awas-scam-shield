@@ -8,19 +8,24 @@ import VerticalStepper from './VerticalStepper.jsx'
 
 const POLL_MS = 5000
 
-function PlainStat({ emoji, value, label, tone }) {
+function PlainStat({ value, topLabel, label, tone, first }) {
   const tones = {
-    red: 'text-red-600',
-    yellow: 'text-amber-600',
-    green: 'text-emerald-700',
-    slate: 'text-stone-800',
+    red: 'text-red-800',
+    yellow: 'text-amber-700',
+    green: 'text-emerald-900',
+    slate: 'text-stone-900',
   }
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white/80 p-5 text-center shadow-sm">
-      <p className={`text-5xl font-extrabold tracking-tight ${tones[tone]}`}>
-        <Odometer value={value} />
+    <div className={`flex flex-col items-center px-3 py-2 ${first ? '' : 'border-l border-stone-300/70'}`}>
+      <p className={`flex items-baseline gap-1.5 ${tones[tone]}`}>
+        <span className="font-serif text-6xl font-bold leading-none tracking-tight">
+          <Odometer value={value} />
+        </span>
+        <span className="font-serif text-sm font-semibold uppercase tracking-widest">{topLabel}</span>
       </p>
-      <p className="mt-1 text-base font-semibold text-stone-600">{emoji} {label}</p>
+      <p className="mt-2 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-500">
+        {label}
+      </p>
     </div>
   )
 }
@@ -111,15 +116,37 @@ function App() {
           </div>
         )}
 
-        {/* This week in plain words — cream panel */}
-        <section className="rounded-3xl border border-stone-200 bg-gradient-to-b from-[#fffdf8] to-[#fbf5e9] p-5 shadow-sm">
-          <h2 className="mb-4 text-center text-xl font-bold text-stone-800">{t.thisWeek}</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <PlainStat emoji="📨" value={total} label={t.checked} tone="slate" />
-            <PlainStat emoji="🚨" value={scams} label={t.scamsCaught} tone="red" />
-            <PlainStat emoji="⚠️" value={suspicious} label={t.beCareful} tone="yellow" />
-            <PlainStat emoji="🛡️" value={scams + suspicious} label={t.blocked} tone="green" />
+        {/* This week — editorial cream section */}
+        <section className="rounded-3xl border border-stone-200 bg-[#f7f1e6] px-5 py-10 shadow-sm">
+          <p className="text-center text-[11px] font-semibold uppercase tracking-[0.35em] text-stone-500">
+            {t.thisWeekKicker}
+          </p>
+          <h2 className="mt-2 text-center font-serif text-5xl font-bold text-stone-900">
+            {t.thisWeek}
+          </h2>
+          <p className="mt-3 text-center font-serif text-lg italic text-stone-600">
+            {t.thisWeekSub}
+          </p>
+
+          {/* divider ornament */}
+          <div className="mx-auto mt-6 flex items-center justify-center gap-3" aria-hidden="true">
+            <span className="h-px w-24 bg-stone-400/70" />
+            <span className="text-stone-500">✦</span>
+            <span className="h-px w-24 bg-stone-400/70" />
           </div>
+
+          <div className="mx-auto mt-8 flex max-w-2xl flex-col items-stretch justify-center divide-x divide-stone-300/60 sm:flex-row">
+            <PlainStat first value={total} topLabel={t.checkedTop} label={t.checked} tone="slate" />
+            <PlainStat value={scams} topLabel={t.scamsCaughtTop} label={t.scamsCaught} tone="red" />
+            <PlainStat value={suspicious} topLabel={t.beCarefulTop} label={t.beCareful} tone="yellow" />
+            <PlainStat value={scams + suspicious} topLabel={t.blockedTop} label={t.blocked} tone="green" />
+          </div>
+
+          {total === 0 && !error && (
+            <p className="mx-auto mt-8 max-w-xl text-center text-base text-stone-500">
+              {t.noMessages}
+            </p>
+          )}
         </section>
 
         {/* Quick checker — user feature */}
