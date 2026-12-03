@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { STRINGS, detectLanguage } from './i18n.js'
+import { STRINGS } from './i18n.js'
 import LanguageToggle from './LanguageToggle.jsx'
 import TryPanel from './TryPanel.jsx'
 
@@ -24,16 +24,35 @@ function PlainStat({ emoji, value, label, tone }) {
 function App() {
   const [messages, setMessages] = useState([])
   const [error, setError] = useState(null)
-  const [lang, setLang] = useState(() => {
-    const detected = detectLanguage();
-    localStorage.setItem('awas_lang', detected);
-    return detected;
-  });
+  const [lang, setLang] = useState(() => localStorage.getItem('awas_lang') ?? 'en')
   const t = STRINGS[lang];
 
-  function changeLang(code) {
-    localStorage.setItem('awas_lang', code);
-    setLang(code);
+  // On load: adopt the GLOBAL product language (website + bots share it)
+  useEffect(() => {
+    fetch('/api/language')
+      .then((r) => r.json())
+      .then(({ lang }) => {
+        if (lang && STRINGS[lang]) {
+          localStorage.setItem('awas_lang', lang)
+          setLang(lang)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  // Toggle: save locally AND globally (bots follow this language too)
+  async function changeLang(code) {
+    localStorage.setItem('awas_lang', code)
+    setLang(code)
+    try {
+      await fetch('/api/language', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang: code }),
+      })
+    } catch {
+      /* offline — local choice still applies */
+    }
   }
 
   async function load() {

@@ -295,4 +295,48 @@ export async function getUserLang(chatId) {
   return sqlite.prepare('SELECT lang FROM user_langs WHERE chat_id = ?').get(chatId)?.lang ?? null;
 }
 
+// Global product language (single row) — set by the website toggle,
+// read by the bots so ALL replies follow the same language.
+
+export async function ensureSettingsTable() {
+  if (USE_POSTGRES) {
+    await pg.unsafe(`
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    `);
+  } else {
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    `);
+  }
+}
+
+export async function setSetting(key, value) {
+  await ensureSettingsTable();
+  if (USE_POSTGRES) {
+    await pg`
+      INSERT INTO settings (key, value) VALUES (${key}, ${value})
+      ON CONFLICT (key) DO UPDATE SET value = ${value}
+    `;
+    return;
+  }
+  sqlite.prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?'
+  ).run(key, value, value);
+}
+
+export async function getSetting(key, fallback = null) {
+  await ensureSettingsTable();
+  if (USE_POSTGRES) {
+    const rows = await pg`SELECT value FROM settings WHERE key = ${key} LIMIT 1`;
+    return rows[0]?.value ?? fallback;
+  }
+  return sqlite.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? fallback;
+}
+
 export const dbMode = USE_POSTGRES ? 'postgres' : 'sqlite';

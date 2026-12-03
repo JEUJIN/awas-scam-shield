@@ -58,16 +58,8 @@ async function pollLoop(token, offset) {
   }
 }
 
-// Reply language follows the SENDER's own phone language (Telegram
-// provides language_code with every message) — never the message's
-// language, since the scammer's language says nothing about the reader.
-
-function senderLanguage(from) {
-  const code = from?.language_code ?? 'en';
-  if (code.startsWith('ms')) return 'bm';
-  if (code.startsWith('zh')) return 'cn';
-  return 'en';
-}
+// Reply language: the bot uses the GLOBAL product language set by the
+// website toggle (stored in the settings table) — one language everywhere.
 
 async function handleUpdate(token, update) {
   const msg = update.message;
@@ -89,14 +81,11 @@ async function handleUpdate(token, update) {
     return sendMessage(token, chatId, helpText());
   }
 
-  const lang = senderLanguage(msg.from);
-
   const result = await processIncomingMessage({
     platform: 'telegram',
     sender: String(chatId),
     text: text || null,
     imageDataUrl,
-    replyLang: lang,
   });
 
   await sendMessage(token, chatId, formatWhatsAppReply(result));

@@ -1,10 +1,24 @@
 import { Router } from 'express';
 import { analyzeMessage } from '../lib/brain.js';
-import { insertMessage, updateVerdict } from '../lib/db.js';
+import { insertMessage, updateVerdict, getSetting, setSetting } from '../lib/db.js';
 import { fetchImageAsDataUrl } from '../lib/media.js';
 
 // Platform-agnostic core: any adapter (WhatsApp, Telegram, ...) calls this.
 export const analyzeRouter = Router();
+
+// Global product language: the website toggle writes it, the bots read it.
+analyzeRouter.get('/api/language', async (req, res) => {
+  res.json({ lang: await getSetting('language', 'en') });
+});
+
+analyzeRouter.post('/api/language', async (req, res) => {
+  const { lang } = req.body ?? {};
+  if (!['bm', 'en', 'cn'].includes(lang)) {
+    return res.status(400).json({ error: 'lang must be bm, en, or cn' });
+  }
+  await setSetting('language', lang);
+  res.json({ ok: true, lang });
+});
 
 analyzeRouter.post('/analyze', async (req, res) => {
   try {
@@ -51,9 +65,15 @@ export async function processIncomingMessage({ platform, sender, text, imageData
     image_path: imagePath ?? null,
   });
 
+  // Bots always reply in the GLOBAL product language (website toggle).
+  // Adapters may pass replyLang (web checker uses the browser choice),
+  // but the global setting wins for chat channels.
+  const globalLang = await getSetting('language', 'en');
+  const effectiveLang = platform === 'web' ? (replyLang ?? globalLang) : globalLang;
+
   let result;
   try {
-    result = await analyzeMessage({ text, imageDataUrl, replyLang });
+    result = await analyzeMessage({ text, imageDataUrl, replyLang: effectiveLang });
   } catch (err) {
     console.error('analysis failed for message', id, err.message);
     result = {
