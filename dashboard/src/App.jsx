@@ -24,21 +24,10 @@ function PlainStat({ emoji, value, label, tone }) {
 function App() {
   const [messages, setMessages] = useState([])
   const [error, setError] = useState(null)
+  // Remember MY choice — refresh keeps the last chosen language until the
+  // user toggles it. No default-detection, no server override on load.
   const [lang, setLang] = useState(() => localStorage.getItem('awas_lang') ?? 'en')
   const t = STRINGS[lang];
-
-  // On load: adopt the GLOBAL product language (website + bots share it)
-  useEffect(() => {
-    fetch('/api/language')
-      .then((r) => r.json())
-      .then(({ lang }) => {
-        if (lang && STRINGS[lang]) {
-          localStorage.setItem('awas_lang', lang)
-          setLang(lang)
-        }
-      })
-      .catch(() => {})
-  }, [])
 
   // Toggle: save locally AND globally (bots follow this language too)
   async function changeLang(code) {

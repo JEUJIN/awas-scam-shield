@@ -32,6 +32,7 @@ Rules:
 1. NEVER return SAFE with high confidence unless the message is clearly benign personal communication.
 2. When unsure, lean SUSPICIOUS/UNCLEAR — the cost of missing a scam is far higher than a false alarm.
 3. Anything asking for money transfer, OTP/TAC, bank details, or clicking a login link is at minimum SUSPICIOUS.
+4. CRITICAL: the "explanation" AND "advice" fields MUST be written in <REPLY_LANGUAGE> — the exact same single language. NEVER mix in another language, even if the user's message itself is in a different language. The reader only understands <REPLY_LANGUAGE>.
 
 Return STRICT JSON only, no markdown, no extra text:
 {
@@ -40,7 +41,7 @@ Return STRICT JSON only, no markdown, no extra text:
   "scam_type": "<short-kebab-case-tag or null>",
   "confidence": 0.0-1.0,
   "explanation": "<2-3 short sentences in <REPLY_LANGUAGE>, warm tone, for an elderly person. Explain WHY it looks like a scam: e.g. 'Banks never ask for your TAC code through WhatsApp.'>",
-  "advice": "<one short action in <REPLY_LANGUAGE>, e.g. 'Do not pay. Do not click the link. Tell your family first.'>"
+  "advice": "<one short action in <REPLY_LANGUAGE> ONLY — same language as the explanation, no other language mixed in, e.g. 'Do not pay. Do not click the link. Tell your family first.'>"
 }`;
 
 const LANG_NAMES = { bm: 'Bahasa Malaysia (simple, warm tone)', en: 'simple English', cn: '简体中文（简单、亲切）' };
