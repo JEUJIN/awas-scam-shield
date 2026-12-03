@@ -45,6 +45,23 @@ Return STRICT JSON only, no markdown, no extra text:
 
 const LANG_NAMES = { bm: 'Bahasa Malaysia (simple, warm tone)', en: 'simple English', cn: '简体中文（简单、亲切）' };
 
+// Layer 1 (no-AI instant RED) reply text per language — the whole reply
+// stays in ONE language.
+const THREAT_HIT_I18N = {
+  en: (ev) => ({
+    explanation: `This message mentions something on an official government warning list: ${ev.join('; ')}. This is a known scam operation.`,
+    advice: 'Do not pay. Do not click any link. Report it to your family and the National Scam Response Centre (997).',
+  }),
+  bm: (ev) => ({
+    explanation: `Mesej ini menyebut sesuatu yang ada dalam senarai amaran rasmi kerajaan: ${ev.join('; ')}. Ini adalah operasi scam yang telah dikenal pasti.`,
+    advice: 'Jangan bayar. Jangan klik apa-apa pautan. Lapor kepada keluarga anda dan Pusat Tindak Balas Scam Kebangsaan (997).',
+  }),
+  cn: (ev) => ({
+    explanation: `这条消息提到了官方政府警告名单上的内容：${ev.join('；')}。这是已知的骗局。`,
+    advice: '不要付款。不要点击任何链接。请向家人报告，并拨打全国诈骗应对中心热线（997）。',
+  }),
+};
+
 const RISK_ORDER = { YELLOW: 1, RED: 2 };
 const VERDICT_ORDER = { SAFE: 0, UNCLEAR: 1, SUSPICIOUS: 2, SCAM: 3 };
 
@@ -57,6 +74,7 @@ const VERDICT_ORDER = { SAFE: 0, UNCLEAR: 1, SUSPICIOUS: 2, SCAM: 3 };
 export async function analyzeMessage({ text, imageDataUrl = null, replyLang = 'en' }) {
   // ---- Layer 1: known-threat lookup (override power) ----
   const threat = await checkKnownThreats(text ?? '');
+  const lang = LANG_NAMES[replyLang] ? replyLang : 'en';
 
   if (threat.hit) {
     return {
@@ -64,15 +82,15 @@ export async function analyzeMessage({ text, imageDataUrl = null, replyLang = 'e
       risk_level: 'RED',
       scam_type: 'listed-entity',
       confidence: 0.98,
-      explanation: `This message mentions something on an official government warning list: ${threat.evidence.join('; ')}. This is a known scam operation.`,
-      advice: 'Do not pay. Do not click any link. Report it to your family and the National Scam Response Centre (997).',
+      replyLang: lang,
+      ...THREAT_HIT_I18N[lang](threat.evidence),
       evidence: threat.evidence,
     };
   }
 
   // ---- Layer 3: the AI brain (proposes a verdict) ----
   let proposal;
-  const replyLanguage = LANG_NAMES[replyLang] ? replyLang : 'en';
+  const replyLanguage = lang;
   if (process.env.ILMU_API_KEY) {
     proposal = await callIlmu({ text, imageDataUrl, replyLang: replyLanguage });
   } else {
@@ -82,7 +100,7 @@ export async function analyzeMessage({ text, imageDataUrl = null, replyLang = 'e
   let { verdict, risk_level } = proposal;
 
   // ---- Layer 2: weighted signal escalation (never downgrades) ----
-  const { signals } = detectSignals(text ?? '');
+  const { signals } = detectSignals(text ?? '', replyLanguage);
   const strongCount = signals.filter((s) => s.strength === 'strong').length;
   const weakCount = signals.length - strongCount;
   const signalScore = strongCount * 2 + weakCount; // weighted co-occurrence
@@ -129,6 +147,7 @@ export async function analyzeMessage({ text, imageDataUrl = null, replyLang = 'e
     verdict,
     risk_level,
     evidence: reasons,
+    replyLang,
   };
 }
 
@@ -212,7 +231,7 @@ function normalizeVerdict(v) {
 
 function mockProposal(text) {
   const t = (text ?? '').toLowerCase();
-  const { signals } = detectSignals(text ?? '');
+  const { signals } = detectSignals(text ?? '', 'en');
   const strong = signals.filter((s) => s.strength === 'strong').length;
   const weak = signals.length - strong;
 

@@ -1,40 +1,65 @@
-// Formats an AWAS verdict into a short, elderly-friendly WhatsApp reply.
+// Formats an AWAS verdict into a short, elderly-friendly reply.
+// Every part of the reply (header, footer) uses ONE language, matching
+// the language the AI was told to use for explanation/advice.
 
-const EMOJI = {
-  SCAM: '🚨',
-  SUSPICIOUS: '⚠️',
-  SAFE: '✅',
-  UNCLEAR: '❓',
-};
-
-const HEADER = {
-  SCAM: 'DANGER — VERY LIKELY A SCAM',
-  SUSPICIOUS: 'WARNING — POSSIBLE SCAM',
-  SAFE: 'Looks safe',
-  UNCLEAR: 'Not sure',
+const I18N = {
+  en: {
+    headers: {
+      SCAM: '🚨 DANGER — VERY LIKELY A SCAM',
+      SUSPICIOUS: '⚠️ WARNING — POSSIBLE SCAM',
+      SAFE: '✅ Looks safe',
+      UNCLEAR: '❓ Not sure',
+    },
+    evidence: 'Evidence:',
+    footer: '_AWAS — Checked by AI. If unsure, ask your family first._',
+    mockFooter: '_[MOCK AI] Set ILMU_API_KEY in .env for real checking._',
+  },
+  bm: {
+    headers: {
+      SCAM: '🚨 BAHAYA — KEMUNGKINAN BESAR SCAM',
+      SUSPICIOUS: '⚠️ AMARAN — MUNGKIN SCAM',
+      SAFE: '✅ Nampak selamat',
+      UNCLEAR: '❓ Tidak pasti',
+    },
+    evidence: 'Bukti:',
+    footer: '_AWAS — Disemak oleh AI. Kalau ragu-ragu, tanya keluarga anda dulu._',
+    mockFooter: '_[MOCK AI] Masukkan ILMU_API_KEY dalam .env untuk semakan sebenar._',
+  },
+  cn: {
+    headers: {
+      SCAM: '🚨 危险 — 很可能是骗局',
+      SUSPICIOUS: '⚠️ 警告 — 可能是骗局',
+      SAFE: '✅ 看起来安全',
+      UNCLEAR: '❓ 不确定',
+    },
+    evidence: '证据：',
+    footer: '_AWAS — 由 AI 检查。如有疑问，请先询问家人。_',
+    mockFooter: '_[MOCK AI] 设置 ILMU_API_KEY 以启用真实检查。_',
+  },
 };
 
 export function formatWhatsAppReply(result) {
-  const emoji = EMOJI[result.verdict] ?? '❓';
-  const header = HEADER[result.verdict] ?? 'Not sure';
+  const t = I18N[result.replyLang ?? 'en'] ?? I18N.en;
+  const emoji = t.headers[result.verdict] ? '' : '❓';
+  const header = t.headers[result.verdict] ?? t.headers.UNCLEAR;
 
   const lines = [
-    `${emoji} ${header}`,
+    `${header}`,
     '',
     result.explanation,
   ];
 
   if (result.evidence?.length) {
-    lines.push('', 'Evidence:');
+    lines.push('', t.evidence);
     result.evidence.forEach((e) => lines.push(`  • ${e}`));
   }
 
   lines.push('', `👉 ${result.advice}`);
 
   if (process.env.ILMU_API_KEY) {
-    lines.push('', '_AWAS — Checked by AI. If unsure, ask your family first._');
+    lines.push('', t.footer);
   } else {
-    lines.push('', '_[MOCK AI] Set ILMU_API_KEY in .env for real checking._');
+    lines.push('', t.mockFooter);
   }
 
   return lines.join('\n');

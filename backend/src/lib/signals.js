@@ -9,6 +9,41 @@
 const STRONG = 'strong';
 const WEAK = 'weak';
 
+// Trilingual reason strings per signal id — the whole reply stays in ONE
+// language (the global product language).
+const REASON_I18N = {
+  'otp-request': { en: 'asks for a TAC/OTP code', bm: 'minta kod TAC/OTP', cn: '索要验证码（TAC/OTP）' },
+  'transfer-request': { en: 'asks to transfer money', bm: 'minta pindahkan wang', cn: '要求转账' },
+  'payment-demand': { en: 'demands immediate payment', bm: 'minta bayaran segera', cn: '要求立即付款' },
+  'link-verify': { en: 'contains a verification/payment link', bm: 'ada pautan pengesahan/bayaran', cn: '包含验证/付款链接' },
+  'account-lend': { en: 'asks to lend your bank account (mule recruitment)', bm: 'minta pinjamkan akaun bank (mule)', cn: '要求出借银行账户（洗钱账户）' },
+  'claim-prize': { en: 'pushes to claim a reward immediately', bm: 'suruh tuntut hadiah segera', cn: '催促立即领取奖励' },
+  'apk-sideload': { en: 'asks to install an app/file (OTP-stealer tactic)', bm: 'minta pasang aplikasi (curi OTP)', cn: '要求安装应用（盗取验证码手段）' },
+  'safe-account-ploy': { en: 'move funds to a "safe account" (Macau scam tactic)', bm: 'suruh pindah ke "akaun selamat" (taktik scam Macau)', cn: '要求转入"安全账户"（澳门骗局手法）' },
+  'withdrawal-fee-trap': { en: 'must pay a fee/tax to withdraw funds', bm: 'mesti bayar yuran/cukai untuk keluarkan wang', cn: '必须先付费用/税款才能提款' },
+  'account-details': { en: 'asks for bank account or IC details', bm: 'minta maklumat akaun bank atau IC', cn: '索要银行账户或身份证信息' },
+  'suspended-account': { en: 'claims your account is suspended/frozen', bm: 'kata akaun anda dibekukan', cn: '声称账户被冻结' },
+  'authority-claim': { en: 'claims to be police/bank/government', bm: 'konon polis/bank/kerajaan', cn: '冒充警察/银行/政府' },
+  'spoofed-domain': { en: 'website impersonating a gov/bank domain', bm: 'laman web palsu konon kerajaan/bank', cn: '仿冒政府/银行的网站' },
+  'fine-threat': { en: 'threatens fines or arrest', bm: 'ugut denda atau tangkap', cn: '以罚款或逮捕相威胁' },
+  'urgency': { en: 'creates artificial urgency', bm: 'wujudkan desakan palsu', cn: '制造虚假紧迫感' },
+  'prize-bait': { en: 'mentions prizes/winnings/lucky draws', bm: 'sebut hadiah/cabutan bertuah', cn: '提到奖品/中奖/抽奖' },
+  'guaranteed-returns': { en: 'promises guaranteed returns', bm: 'janji pulangan terjamin', cn: '承诺保证回报' },
+  'easy-money': { en: 'offers easy money / mule recruitment', bm: 'tawar duit mudah / mule', cn: '提供轻松赚钱/招募洗钱账户' },
+  'love-flattery': { en: 'stranger using romantic language', bm: 'orang asing guna bahasa mesra', cn: '陌生人使用亲昵语言' },
+  'stranger-backstory': { en: 'stranger with an overseas backstory', bm: 'orang asing dengan cerita luar negara', cn: '有海外背景故事的陌生人' },
+  'family-emergency': { en: 'family member urgently needs money', bm: 'ahli keluarga "kecemasan" minta wang', cn: '"家人紧急"需要钱' },
+  'crypto-mention': { en: 'pushes crypto/trading platform', bm: 'promosi platform kripto/trading', cn: '推销加密货币/交易平台' },
+  'aid-ecash-bait': { en: 'fake government cash-aid/e-wallet claim', bm: 'tuntutan bantuan kerajaan/e-dompet palsu', cn: '假冒政府补助/电子钱包申领' },
+  'funnel-link': { en: 'invites to a private chat group via short link', bm: 'ajak masuk kumpulan peribadi melalui pautan', cn: '通过短链接邀请加入私密群组' },
+};
+
+export function reasonFor(id, lang) {
+  const entry = REASON_I18N[id];
+  if (!entry) return id;
+  return entry[lang] ?? entry.en;
+}
+
 // Pre-normalize text before matching — zero-trust against obfuscation:
 // lowercase, strip WhatsApp formatting markers (*bold*, _italic_, ~strike~),
 // collapse single-character dot/dash spacing (t.a.c / o-t-p -> tac / otp).
@@ -128,19 +163,20 @@ function officialLinkOnly(normalizedText) {
  * benign:  true only when zero signals and the text looks personal
  *          (context that steers the AI proposal — never a verdict).
  */
-export function detectSignals(text) {
+// lang: 'bm' | 'en' | 'cn' — reasons are emitted in that language.
+export function detectSignals(text, lang = 'en') {
   const raw = text ?? '';
   const t = normalizeText(raw);
   const signals = [];
 
-  for (const { id, strength, reason, re } of RULES) {
+  for (const { id, strength, re } of RULES) {
     if (id === 'spoofed-domain') {
-      if (spoofedDomainHit(t)) signals.push({ id, strength, reason });
+      if (spoofedDomainHit(t)) signals.push({ id, strength, reason: reasonFor(id, lang) });
       continue;
     }
     // skip link evidence entirely when every link is an official .gov.my one
     if (id === 'link-verify' && officialLinkOnly(t)) continue;
-    if (re.test(t) && !inAdviceContext(t, id)) signals.push({ id, strength, reason });
+    if (re.test(t) && !inAdviceContext(t, id)) signals.push({ id, strength, reason: reasonFor(id, lang) });
   }
 
   const benign =
