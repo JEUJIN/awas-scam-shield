@@ -40,8 +40,13 @@ const I18N = {
 
 export function formatWhatsAppReply(result) {
   const t = I18N[result.replyLang ?? 'en'] ?? I18N.en;
-  const emoji = t.headers[result.verdict] ? '' : '❓';
   const header = t.headers[result.verdict] ?? t.headers.UNCLEAR;
+
+  // evidence may arrive as an array or its JSON-string form (DB round-trip)
+  let evidence = result.evidence;
+  if (typeof evidence === 'string') {
+    try { evidence = JSON.parse(evidence); } catch { evidence = []; }
+  }
 
   const lines = [
     `${header}`,
@@ -49,9 +54,9 @@ export function formatWhatsAppReply(result) {
     result.explanation,
   ];
 
-  if (result.evidence?.length) {
+  if (Array.isArray(evidence) && evidence.length > 0) {
     lines.push('', t.evidence);
-    result.evidence.forEach((e) => lines.push(`  • ${e}`));
+    evidence.forEach((e) => lines.push(`  • ${e}`));
   }
 
   lines.push('', `👉 ${result.advice}`);

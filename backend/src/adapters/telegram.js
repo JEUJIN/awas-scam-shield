@@ -31,7 +31,7 @@ telegramWebhookRouter.post('/webhook/telegram', async (req, res) => {
   try {
     await handleUpdate(process.env.TELEGRAM_BOT_TOKEN, req.body);
   } catch (err) {
-    console.error('telegram webhook error:', err.message);
+    console.error('telegram webhook error:', err.message, err.stack?.slice(0, 300));
   }
   // Always 200 quickly so Telegram doesn't retry indefinitely
   res.json({ ok: true });
