@@ -5,6 +5,7 @@ import { adminRouter } from './routes/admin.js';
 import { whatsappRouter } from './adapters/whatsapp.js';
 import { startTelegramBot, telegramWebhookRouter } from './adapters/telegram.js';
 import { startTwilioPoller } from './adapters/twilio-poller.js';
+import { twilioCronRouter } from './adapters/twilio-cron.js';
 import { listMessages, dbMode } from './lib/db.js';
 import { runSuite } from './tests/suite.js';
 
@@ -29,6 +30,9 @@ app.use('/', adminRouter);
 
 // Telegram webhook route (production); polling is used for local dev only
 app.use('/', telegramWebhookRouter);
+
+// Twilio WhatsApp polling endpoint (production — Vercel cron hits it every minute)
+app.use('/', twilioCronRouter);
 
 // Dashboard data endpoint
 app.get('/api/messages', async (req, res) => {
