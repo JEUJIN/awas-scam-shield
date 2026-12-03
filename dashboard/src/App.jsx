@@ -3,20 +3,24 @@ import { Link } from 'react-router-dom'
 import { STRINGS } from './i18n.js'
 import LanguageToggle from './LanguageToggle.jsx'
 import TryPanel from './TryPanel.jsx'
+import Odometer from './Odometer.jsx'
+import VerticalStepper from './VerticalStepper.jsx'
 
 const POLL_MS = 5000
 
 function PlainStat({ emoji, value, label, tone }) {
   const tones = {
     red: 'text-red-600',
-    yellow: 'text-yellow-600',
-    green: 'text-green-600',
-    slate: 'text-slate-800',
+    yellow: 'text-amber-600',
+    green: 'text-emerald-700',
+    slate: 'text-stone-800',
   }
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm">
-      <p className={`text-4xl font-extrabold ${tones[tone]}`}>{value}</p>
-      <p className="mt-1 text-lg font-semibold text-slate-700">{emoji} {label}</p>
+    <div className="rounded-2xl border border-stone-200 bg-white/80 p-5 text-center shadow-sm">
+      <p className={`text-5xl font-extrabold tracking-tight ${tones[tone]}`}>
+        <Odometer value={value} />
+      </p>
+      <p className="mt-1 text-base font-semibold text-stone-600">{emoji} {label}</p>
     </div>
   )
 }
@@ -107,9 +111,9 @@ function App() {
           </div>
         )}
 
-        {/* This week in plain words */}
-        <section>
-          <h2 className="mb-3 text-xl font-bold text-slate-800">{t.thisWeek}</h2>
+        {/* This week in plain words — cream panel */}
+        <section className="rounded-3xl border border-stone-200 bg-gradient-to-b from-[#fffdf8] to-[#fbf5e9] p-5 shadow-sm">
+          <h2 className="mb-4 text-center text-xl font-bold text-stone-800">{t.thisWeek}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <PlainStat emoji="📨" value={total} label={t.checked} tone="slate" />
             <PlainStat emoji="🚨" value={scams} label={t.scamsCaught} tone="red" />
@@ -129,24 +133,29 @@ function App() {
         <section className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-5">
           <h2 className="text-xl font-bold text-amber-900">{t.alertsTitle}</h2>
           <p className="mt-2 text-base text-amber-900">{t.alertsDesc}</p>
-          <ol className="mt-3 list-decimal list-inside space-y-1.5 text-lg text-amber-900">
-            {t.alertsSteps.map((s, i) => <li key={i}>{s}</li>)}
-          </ol>
+          <VerticalStepper
+            accent="amber"
+            steps={t.alertsSteps.map((s) => <>{s}</>)}
+          />
           <p className="mt-2 text-sm text-amber-800">{t.alertsNote}</p>
         </section>
 
         {/* One-gesture how-to */}
         <section className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5">
           <h2 className="text-xl font-bold text-emerald-900">{t.howToTitle}</h2>
-          <ol className="mt-3 list-decimal list-inside space-y-2 text-lg text-emerald-900">
-            <li>{t.howTo1}</li>
-            <li><strong>{t.howTo2}</strong></li>
-            <li>{t.howTo3}
-              <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-sm font-semibold text-red-700">{t.verdictScam}</span>
-              <span className="ml-1 rounded-full bg-yellow-100 px-2 py-0.5 text-sm font-semibold text-yellow-800">{t.verdictSuspicious}</span>
-              <span className="ml-1 rounded-full bg-green-100 px-2 py-0.5 text-sm font-semibold text-green-700">{t.verdictSafe}</span>
-            </li>
-          </ol>
+          <VerticalStepper
+            accent="emerald"
+            steps={[
+              <>{t.howTo1}</>,
+              <><strong>{t.howTo2}</strong></>,
+              <>
+                {t.howTo3}
+                <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-sm font-semibold text-red-700">{t.verdictScam}</span>
+                <span className="ml-1 rounded-full bg-yellow-100 px-2 py-0.5 text-sm font-semibold text-yellow-800">{t.verdictSuspicious}</span>
+                <span className="ml-1 rounded-full bg-green-100 px-2 py-0.5 text-sm font-semibold text-green-700">{t.verdictSafe}</span>
+              </>,
+            ]}
+          />
           <p className="mt-3 text-base text-emerald-800">{t.howToEnd}</p>
         </section>
 
@@ -174,9 +183,10 @@ function App() {
             </div>
             <details className="mt-3 text-base text-sky-900">
               <summary className="cursor-pointer font-semibold">{t.showSteps}</summary>
-              <ol className="mt-2 list-decimal list-inside space-y-1.5 pl-1">
-                {t.telegramSteps.map((s, i) => <li key={i}>{s}</li>)}
-              </ol>
+              <VerticalStepper
+                accent="sky"
+                steps={t.telegramSteps.map((s) => <>{s}</>)}
+              />
               <p className="mt-2 text-sm">{t.telegramTip}</p>
             </details>
           </div>
@@ -192,9 +202,10 @@ function App() {
             </div>
             <details className="mt-3 text-base text-slate-700">
               <summary className="cursor-pointer font-semibold">{t.showSteps}</summary>
-              <ol className="mt-2 list-decimal list-inside space-y-1.5 pl-1">
-                {t.whatsappSteps.map((s, i) => <li key={i}>{s}</li>)}
-              </ol>
+              <VerticalStepper
+                accent="amber"
+                steps={t.whatsappSteps.map((s) => <>{s}</>)}
+              />
               <p className="mt-2 text-sm">{t.whatsappNote}</p>
             </details>
           </div>
