@@ -4,16 +4,56 @@
 import { Router } from 'express';
 import { processIncomingMessage } from '../routes/analyze.js';
 import { formatWhatsAppReply } from '../lib/replies.js';
-import { getSetting, setSetting } from '../lib/db.js';
+import {
+  getSetting,
+  upsertFamily,
+  getFamilyByCode,
+  getFamilyByGroup,
+  linkChatToFamily,
+  unlinkChat,
+  getChatFamily,
+  getFamilyMembersCount,
+  generateFamilyCode,
+} from '../lib/db.js';
 
 const TELEGRAM_API = 'https://api.telegram.org';
 const POLL_TIMEOUT_S = 25;
 
 // Family-alert texts (one language — the global product language)
 const REGISTERED_I18N = {
-  en: '🔔 Family alerts ON for this group!\n\nFrom now on, every DANGEROUS (red) scam detected by AWAS — from any family member — will be posted here so everyone can warn the elders in time.\n\nTo move alerts to another group, type /register there.',
-  bm: '🔔 Amaran keluarga DIAKTIFKAN untuk kumpulan ini!\n\nMulai sekarang, setiap mesej scam BERBAHAYA (merah) yang dikesan AWAS — daripada mana-mana ahli keluarga — akan dihantar ke sini supaya semua boleh memberi amaran kepada warga emas tepat pada masanya.\n\nUntuk tukar ke kumpulan lain, taip /register di kumpulan itu.',
-  cn: '🔔 家庭警报已为此群组开启！\n\n从现在起，AWAS 检测到的每条危险（红色）骗局消息——无论来自哪位家庭成员——都会发布到这里，让大家及时提醒长辈。\n\n要将警报转移到其他群组，请在那个群组中输入 /register。',
+  en: (code, count) => `✅ Family alerts ON for this group!\n\nYour family code: ${code}\n\nShare it with family members — they type /link ${code} in their PRIVATE chat with AWAS, and any dangerous scam they check will alert this group.\n\nMembers linked so far: ${count}`,
+  bm: (code, count) => `✅ Amaran keluarga DIAKTIFKAN untuk kumpulan ini!\n\nKod keluarga anda: ${code}\n\nKongsi dengan ahli keluarga — mereka taip /link ${code} dalam SEMBANG PERIBADI mereka dengan AWAS, dan sebarang scam berbahaya yang mereka semak akan memberi amaran kepada kumpulan ini.\n\nAhli yang telah disambungkan: ${count}`,
+  cn: (code, count) => `✅ 家庭警报已为此群组开启！\n\n您的家庭代码：${code}\n\n与家人分享 — 他们在与 AWAS 的私聊中输入 /link ${code}，之后他们检查到的任何危险骗局都会向此群组发送警报。\n\n已连接的成员：${count}`,
+};
+
+const LINKED_I18N = {
+  en: (code) => `🔗 Linked to your family (code ${code})!\n\nFrom now on, every DANGEROUS scam you check here will alert your family group so they can warn the elders in time.\n\nType /unlink any time to stop alerts from your checks.`,
+  bm: (code) => `🔗 Disambungkan ke keluarga anda (kod ${code})!\n\nMulai sekarang, setiap scam BERBAHAYA yang anda semak di sini akan memberi amaran kepada kumpulan keluarga anda supaya mereka dapat memaklumkan warga emas.\n\nTaip /unlink bila-bila masa untuk hentikan amaran.`,
+  cn: (code) => `🔗 已连接到您的家庭（代码 ${code}）！\n\n从现在起，您在这里检查的每条危险骗局都会向您的家庭群组发送警报，让家人及时提醒长辈。\n\n随时输入 /unlink 停止警报。`,
+};
+
+const LINK_FAIL_I18N = {
+  en: '❌ Unknown family code. Ask your family for the code shown when they ran /register in the family group.',
+  bm: '❌ Kod keluarga tidak dikenali. Minta kod daripada keluarga anda — kod dipaparkan semasa mereka taip /register dalam kumpulan keluarga.',
+  cn: '❌ 未知的家庭代码。请向您的家人索取他们在家庭群组中输入 /register 时显示的代码。',
+};
+
+const NOT_MEMBER_I18N = {
+  en: '❌ You are not a member of that family group, so this code cannot be linked here.',
+  bm: '❌ Anda bukan ahli kumpulan keluarga tersebut, jadi kod ini tidak boleh disambungkan di sini.',
+  cn: '❌ 您不是该家庭群组的成员，因此无法在此链接此代码。',
+};
+
+const UNLINKED_I18N = {
+  en: '✅ Unlinked. Your private checks will no longer send alerts to any family group.',
+  bm: '✅ Sambungan diputuskan. Semakan peribadi anda tidak lagi menghantar amaran kepada mana-mana kumpulan keluarga.',
+  cn: '✅ 已取消链接。您的私人检查将不再向任何家庭群组发送警报。',
+};
+
+const GROUP_ONLY_I18N = {
+  en: 'ℹ️ /register is for GROUPS — add AWAS to your family group first, then type /register there.\n\n(In a private chat, use /link CODE to connect your checks to your family.)',
+  bm: 'ℹ️ /register adalah untuk KUMPULAN — tambahkan AWAS ke kumpulan keluarga anda dahulu, kemudian taip /register di situ.\n\n(Dalam sembang peribadi, gunakan /link KOD untuk sambungkan semakan anda kepada keluarga.)',
+  cn: 'ℹ️ /register 仅用于群组 — 先将 AWAS 添加到您的家庭群组，然后在那里输入 /register。\n\n（在私聊中，使用 /link 代码 将您的检查连接到您的家庭。）',
 };
 
 const ALERT_I18N = {
@@ -95,11 +135,50 @@ async function handleUpdate(token, update) {
     return sendMessage(token, chatId, helpText());
   }
 
-  // /register — designate THIS chat as the family alert destination
+  const chatType = msg.chat?.type ?? 'private'; // private | group | supergroup
+  const isGroup = chatType === 'group' || chatType === 'supergroup';
+  const lang = async () => (await getSetting('language', 'en')) || 'en';
+
+  // /register — GROUPS ONLY: create/register a family and get its code
   if (/^\/register\b/i.test(text)) {
-    await setSetting('alert_chat_id', String(chatId));
-    const lang = await getSetting('language', 'en');
-    return sendMessage(token, chatId, REGISTERED_I18N[lang] ?? REGISTERED_I18N.en);
+    if (!isGroup) {
+      return sendMessage(token, chatId, GROUP_ONLY_I18N[await lang()] ?? GROUP_ONLY_I18N.en);
+    }
+    // one family per group: reuse the existing code if this group already registered
+    let code = generateFamilyCode();
+    // (re-register refreshes the same group; a NEW code each time would orphan
+    // existing member links, so we look up any family bound to this group)
+    const existing = await getFamilyByGroup(String(chatId));
+    if (existing) code = existing.code;
+    await upsertFamily(code, String(chatId), msg.chat?.title ?? null);
+    const count = await getFamilyMembersCount(code);
+    return sendMessage(token, chatId, (REGISTERED_I18N[await lang()] ?? REGISTERED_I18N.en)(code, count));
+  }
+
+  // /link CODE — PRIVATE CHATS: bind this chat to a family
+  const linkMatch = text.match(/^\/link\s+(FAM-[A-Z2-9]{4})\b/i);
+  if (linkMatch) {
+    const code = linkMatch[1].toUpperCase();
+    const family = await getFamilyByCode(code);
+    if (!family) {
+      return sendMessage(token, chatId, LINK_FAIL_I18N[await lang()] ?? LINK_FAIL_I18N.en);
+    }
+    // security: the linker must be a member of that family's group
+    const isMember = await isChatMemberOfGroup(token, chatId, family.group_chat_id);
+    if (!isMember) {
+      return sendMessage(token, chatId, NOT_MEMBER_I18N[await lang()] ?? NOT_MEMBER_I18N.en);
+    }
+    await linkChatToFamily(String(chatId), code);
+    return sendMessage(token, chatId, (LINKED_I18N[await lang()] ?? LINKED_I18N.en)(code));
+  }
+  if (/^\/link\b/i.test(text)) {
+    return sendMessage(token, chatId, LINK_FAIL_I18N[await lang()] ?? LINK_FAIL_I18N.en);
+  }
+
+  // /unlink — PRIVATE CHATS: stop this chat's alerts
+  if (/^\/unlink\b/i.test(text)) {
+    await unlinkChat(String(chatId));
+    return sendMessage(token, chatId, UNLINKED_I18N[await lang()] ?? UNLINKED_I18N.en);
   }
 
   const result = await processIncomingMessage({
@@ -111,19 +190,29 @@ async function handleUpdate(token, update) {
 
   await sendMessage(token, chatId, formatWhatsAppReply(result));
 
-  // Family alert broadcast: RED verdicts go to the registered family group
-  // (from ANY channel — this chat, another chat, or WhatsApp capture).
+  // Family alert routing (per family, fully isolated):
+  //   message checked IN a group      -> alert that group (if it's a family)
+  //   message checked in private chat -> alert the linked family's group
+  //   unlinked private chat           -> no alert (private checks stay private)
   if (result.risk_level === 'RED') {
-    await broadcastFamilyAlert(token, result, text);
+    let alertChatId = null;
+    if (isGroup) {
+      const family = await getFamilyByGroup(String(chatId));
+      alertChatId = family?.group_chat_id ?? null;
+    } else {
+      const family = await getChatFamily(String(chatId));
+      alertChatId = family?.group_chat_id ?? null;
+    }
+    if (alertChatId) {
+      await sendFamilyAlert(token, alertChatId, result, text);
+    }
   }
 }
 
-async function broadcastFamilyAlert(token, result, content) {
-  const alertChatId = await getSetting('alert_chat_id');
-  if (!alertChatId) return; // no family group registered yet
+// Send the alert to ONE family group (isolated per family)
+async function sendFamilyAlert(token, alertChatId, result, content) {
   const lang = await getSetting('language', 'en');
   const alertText = (ALERT_I18N[lang] ?? ALERT_I18N.en)(content ?? '(screenshot)');
-  // don't double-post in the group that already got the verdict reply
   try {
     const res = await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
       method: 'POST',
@@ -131,8 +220,26 @@ async function broadcastFamilyAlert(token, result, content) {
       body: JSON.stringify({ chat_id: alertChatId, text: alertText }),
     });
     if (res.ok) console.log(`family alert sent to chat ${alertChatId}`);
+    else console.error('family alert send failed:', res.status, (await res.text()).slice(0, 150));
   } catch (err) {
     console.error('family alert failed:', err.message);
+  }
+}
+
+// Security check: is the private-chat user a member of the family's group?
+// Uses getChatMember — the linker must already be in that group.
+async function isChatMemberOfGroup(token, userId, groupChatId) {
+  try {
+    const res = await fetch(
+      `${TELEGRAM_API}/bot${token}/getChatMember?chat_id=${groupChatId}&user_id=${userId}`
+    );
+    if (!res.ok) return false;
+    const data = await res.json();
+    const status = data.result?.status;
+    // left/kicked are not members; member/administrator/creator/restricted are
+    return ['member', 'administrator', 'creator', 'restricted'].includes(status);
+  } catch {
+    return false;
   }
 }
 
@@ -163,6 +270,8 @@ function helpText() {
   return (
     '👋 Hi, AWAS here!\n\n' +
     'Received a message that feels suspicious? Just forward it (or a screenshot) to this chat.\n\n' +
-    'AWAS will check it and reply within seconds — whether it is a scam or not.'
+    'AWAS will check it and reply within seconds — whether it is a scam or not.\n\n' +
+    'FAMILY ALERTS: register your family group with /register, then link ' +
+    'your private chat with /link CODE so dangerous scams alert your whole family.'
   );
 }

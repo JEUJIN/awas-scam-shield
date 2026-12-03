@@ -339,4 +339,129 @@ export async function getSetting(key, fallback = null) {
   return sqlite.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? fallback;
 }
 
+// Family-code system (Telegram channel only):
+//   families:  code -> family group chat id (+ name)
+//   chat_family: private chat id -> family code (linked members)
+// WhatsApp keeps its own single alert-group routing (untouched).
+
+export async function ensureFamilyTables() {
+  if (USE_POSTGRES) {
+    await pg.unsafe(`
+      CREATE TABLE IF NOT EXISTS families (
+        code TEXT PRIMARY KEY,
+        group_chat_id TEXT NOT NULL,
+        group_name TEXT,
+        created_at TEXT NOT NULL DEFAULT (now()::text)
+      );
+      CREATE TABLE IF NOT EXISTS chat_family (
+        chat_id TEXT PRIMARY KEY,
+        code TEXT NOT NULL
+      );
+    `);
+  } else {
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS families (
+        code TEXT PRIMARY KEY,
+        group_chat_id TEXT NOT NULL,
+        group_name TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE TABLE IF NOT EXISTS chat_family (
+        chat_id TEXT PRIMARY KEY,
+        code TEXT NOT NULL
+      );
+    `);
+  }
+}
+
+export async function upsertFamily(code, groupChatId, groupName) {
+  await ensureFamilyTables();
+  if (USE_POSTGRES) {
+    await pg`
+      INSERT INTO families (code, group_chat_id, group_name) VALUES (${code}, ${groupChatId}, ${groupName ?? null})
+      ON CONFLICT (code) DO UPDATE SET group_chat_id = ${groupChatId}, group_name = ${groupName ?? null}
+    `;
+    return;
+  }
+  sqlite.prepare(`
+    INSERT INTO families (code, group_chat_id, group_name) VALUES (?, ?, ?)
+    ON CONFLICT(code) DO UPDATE SET group_chat_id = ?, group_name = ?
+  `).run(code, groupChatId, groupName ?? null, groupChatId, groupName ?? null);
+}
+
+export async function getFamilyByCode(code) {
+  await ensureFamilyTables();
+  if (USE_POSTGRES) {
+    const rows = await pg`SELECT * FROM families WHERE code = ${code} LIMIT 1`;
+    return rows[0] ?? null;
+  }
+  return sqlite.prepare('SELECT * FROM families WHERE code = ?').get(code) ?? null;
+}
+
+export async function getFamilyByGroup(groupChatId) {
+  await ensureFamilyTables();
+  if (USE_POSTGRES) {
+    const rows = await pg`SELECT * FROM families WHERE group_chat_id = ${groupChatId} ORDER BY created_at DESC LIMIT 1`;
+    return rows[0] ?? null;
+  }
+  return sqlite.prepare('SELECT * FROM families WHERE group_chat_id = ? ORDER BY created_at DESC LIMIT 1').get(groupChatId) ?? null;
+}
+
+export async function linkChatToFamily(chatId, code) {
+  await ensureFamilyTables();
+  if (USE_POSTGRES) {
+    await pg`
+      INSERT INTO chat_family (chat_id, code) VALUES (${chatId}, ${code})
+      ON CONFLICT (chat_id) DO UPDATE SET code = ${code}
+    `;
+    return;
+  }
+  sqlite.prepare(
+    'INSERT INTO chat_family (chat_id, code) VALUES (?, ?) ON CONFLICT(chat_id) DO UPDATE SET code = ?'
+  ).run(chatId, code, code);
+}
+
+export async function unlinkChat(chatId) {
+  await ensureFamilyTables();
+  if (USE_POSTGRES) {
+    await pg`DELETE FROM chat_family WHERE chat_id = ${chatId}`;
+    return;
+  }
+  sqlite.prepare('DELETE FROM chat_family WHERE chat_id = ?').run(chatId);
+}
+
+export async function getChatFamily(chatId) {
+  await ensureFamilyTables();
+  if (USE_POSTGRES) {
+    const rows = await pg`
+      SELECT f.* FROM chat_family cf JOIN families f ON f.code = cf.code
+      WHERE cf.chat_id = ${chatId} LIMIT 1
+    `;
+    return rows[0] ?? null;
+  }
+  return sqlite.prepare(`
+    SELECT f.* FROM chat_family cf JOIN families f ON f.code = cf.code
+    WHERE cf.chat_id = ? LIMIT 1
+  `).get(chatId) ?? null;
+}
+
+export async function getFamilyMembersCount(code) {
+  await ensureFamilyTables();
+  if (USE_POSTGRES) {
+    const rows = await pg`SELECT COUNT(*)::int as count FROM chat_family WHERE code = ${code}`;
+    return rows[0].count;
+  }
+  return sqlite.prepare('SELECT COUNT(*) as count FROM chat_family WHERE code = ?').get(code).count;
+}
+
+export function generateFamilyCode() {
+  // FAM-XXXX: unambiguous uppercase alphanumerics
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 4; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `FAM-${suffix}`;
+}
+
 export const dbMode = USE_POSTGRES ? 'postgres' : 'sqlite';
