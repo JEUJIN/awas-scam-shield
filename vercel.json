@@ -1,11 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    {
-      "path": "/cron/twilio-poll",
-      "schedule": "* * * * *"
-    }
-  ],
   "services": {
     "awas-backend": {
       "root": "backend",
