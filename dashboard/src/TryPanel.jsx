@@ -1,7 +1,7 @@
 // Interactive demo: paste a suspicious message, get a live verdict from the
-// same /analyze core the chat bots use. Strings follow the site language.
+// same /analyze core the chat bots use — great for judges and first-time users.
+
 import { useState } from 'react';
-import { STRINGS } from './i18n.js';
 
 const RISK_BORDER = {
   RED: 'border-red-300 bg-red-50',
@@ -12,8 +12,6 @@ const RISK_BORDER = {
 const EMOJI = { SCAM: '🚨', SUSPICIOUS: '⚠️', SAFE: '✅', UNCLEAR: '❓' };
 
 export default function TryPanel() {
-  const lang = localStorage.getItem('awas_lang') ?? 'en';
-  const t = STRINGS[lang];
   const [text, setText] = useState('');
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -47,16 +45,16 @@ export default function TryPanel() {
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="text-sm font-semibold text-slate-700">{t.webCheckTitle}</h2>
+      <h2 className="text-sm font-semibold text-slate-700">Try it yourself</h2>
       <p className="mt-1 text-xs text-slate-500">
-        {t.webCheckDesc}
+        Paste any suspicious message — this uses the same AI core as the WhatsApp and Telegram bots.
       </p>
 
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={3}
-        placeholder={t.tryPlaceholder}
+        placeholder="Paste a suspicious message here…"
         className="mt-3 w-full resize-none rounded-lg border border-slate-300 p-2.5 text-sm focus:border-slate-500 focus:outline-none"
       />
 
@@ -67,7 +65,7 @@ export default function TryPanel() {
           disabled={busy || !text.trim()}
           className="rounded-lg bg-slate-800 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
         >
-          {busy ? t.tryChecking : t.tryButton}
+          {busy ? 'Checking…' : 'Check message'}
         </button>
         {samples.map((s, i) => (
           <button
@@ -76,7 +74,7 @@ export default function TryPanel() {
             onClick={() => setText(s)}
             className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200"
           >
-            {t.tryExamples[i] ?? `Example ${i + 1}`}
+            {i === 0 ? 'Example: JPJ fine scam' : i === 1 ? 'Example: family message' : 'Example: bank scam'}
           </button>
         ))}
       </div>
