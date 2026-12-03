@@ -1,98 +1,132 @@
 # 🛡️ AWAS — Anti-Scam Watch & Alert System
 
-> A family-first scam shield: forward any suspicious message to AWAS on WhatsApp or Telegram, and ILMU-GLM-5.3 judges it in seconds — with an explanation written simply enough for an elderly loved one to understand.
+> A family-first scam shield: forward any suspicious message to AWAS, and ILMU-GLM-5.3 judges it in seconds — with a warm, simple explanation written for elderly readers. When something dangerous is flagged, **the whole family gets alerted**, not just the person who checked.
 
 Built for the **ILMUcode: Jom Bina Hackathon** (YTL AI Labs) — *"Build Something Useful for Someone You Know."*
 
 **Built for my grandmother**, who receives scam messages every week: fake JPJ fines, fake bank suspension notices, fake "your grandson needs money urgently." She can't tell the difference. Existing anti-scam tools assume the elderly person will install an app and check messages themselves — they won't.
 
-**AWAS flips the model:** *grandma checks messages* → *family protects grandma.* Anyone in the family forwards the suspicious message; the AI brain judges it; the reply is written to be read aloud to an elderly person. Every verdict is logged so the family can see what their loved ones are being targeted with.
+**AWAS flips the model:** *grandma checks messages* → *family protects grandma.* Anyone in the family forwards the suspicious message; the AI brain judges it; the reply is written to be read aloud to an elderly person; and when it's dangerous, the family group gets alerted instantly so someone can call grandma before any money moves.
+
+**🌐 Live product:** https://awas-scam-shield.vercel.app
 
 ---
 
-## How it works
+## ✨ Features
+
+### Three-layer verdict engine (explainable by design)
+| Layer | Role | Power |
+|---|---|---|
+| **1. Known-threat lookup** | Extracts URLs, phone numbers, bank accounts & entity names from the message and exact-matches them against **2,564 official Malaysian identifiers** (SC Investor Alert List + BNM Consumer Alert List, via OpenSanctions) | **Override** — a hit is instant RED with cited evidence ("Financial.org is on the SC Investor Alert List") |
+| **2. Pattern detectors** | 24 evidence signals (TAC/OTP requests, payment urgency, spoofed domains, APK sideloads, "safe account" ploys, aid-claim baits…) with human-readable reasons | **Escalation only** — pushes verdicts up, never down |
+| **3. ILMU-GLM-5.3** | The brain — judges context, tone, and novel wording (mixed BM/English, "anak darurat", love scams…) | **The ONLY path to SAFE** |
+
+Merge order: L1 override → L3 proposal → L2 escalation. **AI is the only path to SAFE**; when unsure the verdict is YELLOW with "check with your family" advice; without the API key the system degrades to warning mode (never permissive). Every reply displays its evidence.
+
+### Family alerts (the family-loop)
+- Add the AWAS bot to your **family Telegram group** and type `/register` — you get a **family code** (e.g. `FAM-7K2X`)
+- Family members type `/link FAM-7K2X` in their **private chat** with the bot
+- From then on, any **RED verdict** checked by a linked member — from their private chat, the group, or WhatsApp capture — **broadcasts a 🚨 alert to the family group** so someone can warn the elders immediately
+- Families are fully isolated by their codes: your alerts never cross into another family's group (and vice versa). `/unlink` stops alerts anytime.
+
+### Multilingual (BM / EN / CN)
+- One language toggle on the website switches the **entire product**: every page section, and every bot reply (verdicts, explanations, alerts) — language follows the family, not the message
+- The AI is instructed to write its explanation and advice in the selected language, never mixing
+
+### Family dashboard
+- Live-updating stats and full message history (latest entries, contained scrollable panel)
+- Every checked message shown **with its full content, verdict, explanation and advice** — the family sees exactly what was sent to grandma
+- Password-protected **admin page**: bot users, checks per channel, scams per day, live test runner
+
+### Channels
+- **Telegram** — fully live (private checks, group alerts, screenshots via vision pipeline)
+- **WhatsApp** — message checking is live: every forwarded message is analyzed by the same AI and appears on the family dashboard. Fully automated chat replies are part of our production WhatsApp rollout
+- **Website checker** — paste any suspicious message, get a verdict, no bot needed
+
+---
+
+## 🏗️ Architecture
 
 ```
 Grandma / family member
    │ forwards suspicious message (or screenshot)
    ▼
-Chat platform (WhatsApp webhook / Telegram polling)   ← thin adapters
+Chat platform (WhatsApp webhook/cron capture · Telegram webhook/polling)  ← thin adapters
    ▼
-Shared analysis core (/analyze)                        ← one brain
-   │ ILMU-GLM-5.3 scam detection, strict JSON verdict
+Platform-agnostic analysis core (/analyze)                                 ← one brain
+   │  Layer 1 lookup → Layer 3 ILMU-GLM-5.3 proposal → Layer 2 escalation
    ▼
-Reply in the chat: "🚨 DANGER — VERY LIKELY A SCAM ..."
-   +
-SQLite log → Family dashboard (risk colors, scam trends)
+Reply in the chat  +  🚨 family-group alert on RED  +  SQLite/Postgres log
+                                                          ▼
+                                            Family dashboard (BM/EN/CN)
 ```
 
-**One brain, many apps:** the analysis pipeline is 100% platform-agnostic. WhatsApp and Telegram are thin adapters (~60 lines each) calling the same core; any future chat app is one adapter away.
+**One brain, many apps:** the analysis pipeline is 100% platform-agnostic — WhatsApp and Telegram are thin adapters calling the same core. Any future channel is one adapter away.
 
-## The AI verdict
-
-Every message is judged by ILMU-GLM-5.3 against Malaysian scam typology — Macau scam, fake government fines, bank officer impersonation, TAC/OTP phishing, "anak darurat" scams, love/job/prize scams, mule account recruitment. The prompt enforces:
-
-- **Conservative by design** — when unsure, warn (YELLOW), never confidently say "safe". The cost of missing a scam is far higher than a false alarm.
-- **Elderly-friendly output** — verdict, risk level (RED/YELLOW/GREEN), scam type, a short "why" explanation, and one clear action: *Do not pay. Do not click the link. Tell your family first.*
-- Multilingual input (Malay/English/mixed), English replies in v1.
-
-## What's in the repo
-
-```
-backend/
-  src/
-    server.js              Express app + health + message log API
-    routes/analyze.js      Platform-agnostic core: persist → AI → verdict
-    adapters/whatsapp.js   Twilio WhatsApp webhook → TwiML reply
-    adapters/telegram.js   Long-polling Telegram adapter (no webhook needed)
-    lib/brain.js           ILMU-GLM-5.3 call + scam-detection prompt
-    lib/db.js              SQLite message log
-    lib/replies.js         Elderly-friendly reply formatting
-dashboard/                 React (Vite + Tailwind v4) family dashboard
-```
-
-## Run it locally
-
-**Backend** (Node.js ≥ 20):
-
-```bash
-cd backend
-npm install
-cp .env.example .env        # fill in keys as you get them (runs in mock mode without any)
-npm start                   # → http://localhost:3000
-```
-
-**Dashboard**:
-
-```bash
-cd dashboard
-npm install
-npm run dev                 # → http://localhost:5173 (proxies to backend)
-```
-
-**Keys** (all optional — everything runs in clearly-marked mock mode without them):
-
-| Variable | Where to get it | What it unlocks |
-|---|---|---|
-| `ILMU_API_KEY` | console.ilmu.ai | Real ILMU-GLM-5.3 verdicts (vs. keyword mock) |
-| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | Twilio free account | WhatsApp Sandbox webhook replies |
-| `TELEGRAM_BOT_TOKEN` | @BotFather | Live Telegram adapter |
-
-## Tech choices
+## 🧰 Tech stack
 
 | | Choice | Why |
 |---|---|---|
-| AI | ILMU-GLM-5.3 (ILMU API) | Hackathon track requirement; strong multilingual judgment; JSON-mode verdicts |
-| Backend | Node.js + Express | One language across the stack; trivial free-tier deploy |
-| DB | SQLite (better-sqlite3) | Zero-config local evidence log; the message log doubles as proof of usage |
-| WhatsApp | Twilio Sandbox (official API) | No ToS ban risk, no phone number of ours, free for the week |
-| Dashboard | React + Vite + Tailwind v4 | Fast to build, chart is pure CSS — no chart library |
+| AI | ILMU-GLM-5.3 (ILMU API) | Hackathon track requirement; multilingual judgment; JSON-mode verdicts; vision for screenshots |
+| Backend | Node.js + Express (serverless on Vercel) | One language across the stack; permanent-free deployment |
+| Database | SQLite locally → Neon Postgres in production | Zero-config dev; persistent evidence log in prod |
+| WhatsApp | Twilio WhatsApp | Official API, no ban risk |
+| Telegram | Bot API (webhook in prod, polling in dev) | Free, unlimited, instant |
+| Dashboard | React + Vite + Tailwind v4 | Fast, tiny bundle; chart is pure CSS |
+| Threat data | OpenSanctions snapshots of SC + BNM official lists | Recognized open-data aggregator; seeded into SQLite/Postgres with source + date citations |
 
-## Status
+**Total cost: RM0** — Vercel Hobby + Neon free tier + Telegram bot API + trial Twilio, all permanent-free without a card.
 
-- ✅ Backend core, WhatsApp + Telegram adapters, SQLite log, family dashboard
-- ✅ End-to-end tested in mock mode
-- 🔜 ILMU API key → live AI verdicts; vision pipeline for screenshot analysis
-- 🔜 Deployment + real-user onboarding
+## 🚀 Run it locally
+
+**Backend** (Node.js ≥ 20):
+```bash
+cd backend
+npm install
+cp .env.example .env    # fill in keys as you get them (runs in mock mode without any)
+npm start               # → http://localhost:3000
+```
+
+**Dashboard**:
+```bash
+cd dashboard
+npm install
+npm run dev             # → http://localhost:5173 (proxies to the backend)
+```
+
+**Seed the threat lists**:
+```bash
+node scripts/seed-threats.js
+```
+
+**Environment variables** (all optional — the product runs in clearly-marked mock mode without them):
+
+| Variable | Unlocks |
+|---|---|
+| `ILMU_API_KEY`, `ILMU_API_URL`, `ILMU_MODEL` | Real AI verdicts + screenshot vision |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_NUMBER` | WhatsApp message capture |
+| `TELEGRAM_BOT_TOKEN` | Live Telegram bot |
+| `DATABASE_URL` | Neon Postgres persistence (else local SQLite) |
+| `ADMIN_PASSWORD` | Admin page login |
+
+## 🧪 Testing
+
+`node tests/run-tests.js` — a 33-message suite (13 Malaysian scam categories, genuine family messages, borderline cases, government-list hits). In mock mode it validates the deterministic layers; with the API key it validates the real brain.
+
+## 🗺️ Roadmap
+
+- **WhatsApp production replies** — fully automated chat replies once WhatsApp moves to a production messaging plan (the same brain already serves the channel today)
+- **SMS family alerts** — outbound SMS to family members when a RED scam is flagged (ideal for elders without smartphones)
+- **Per-family dashboards** — the family-code system extended to the website view
+- **More languages** — Tamil and full Chinese variants beyond simplified
+
+## 📜 Honest notes
+
+- The AI layer is deliberately conservative: it can only certify a message *safe* — rules and lists can only *escalate*. False alarms are preferred to missed scams.
+- Layer 1 uses exact identifier matching only — no fuzzy claims, because a false "listed" accusation would be worse than a miss.
+- The WhatsApp channel currently operates within free-tier messaging constraints; message checking and family alerting work today, automated replies ship with a production plan.
+- Pattern knowledge is sourced from publicly documented Malaysian scam advisories (BNM #JanganKenaScam, SC Malaysia, PDRM CCID, MyCERT); implementations are our own and test-validated.
+
+---
 
 *AWAS — because "AWAS!" is the one word every Malaysian already knows.*

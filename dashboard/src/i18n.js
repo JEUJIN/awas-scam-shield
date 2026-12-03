@@ -50,7 +50,7 @@ export const STRINGS = {
     ],
     telegramTip: 'Tip untuk warga emas: sembang AWAS kekal dalam senarai Telegram mereka — satu tekan untuk buka, satu gerakan untuk semak.',
     whatsappTitle: 'WhatsApp',
-    whatsappDesc: 'Penerimaan mesej berfungsi — balasan automatik akan datang selepas hackathon (had akaun percubaan).',
+    whatsappDesc: 'Penerimaan mesej berfungsi — setiap mesej yang dihadapkan dianalisis dan dipaparkan di papan pemuka. Balasan automatik sepenuhnya akan datang bersama pelancaran WhatsApp produksi kami.',
     whatsappSteps: [
       'Simpan nombor ini sebagai kenalan: +1 737 221 2163 (namakan "AWAS").',
       'Hantar join twilio-trial sekali dari WhatsApp.',
@@ -117,7 +117,7 @@ export const STRINGS = {
     ],
     telegramTip: 'Tip for elders: the AWAS chat stays in their Telegram list — one tap to open, one gesture to check.',
     whatsappTitle: 'WhatsApp',
-    whatsappDesc: 'Message capture is live — replies are coming post-hackathon (trial account limits custom replies).',
+    whatsappDesc: 'Message checking is live — every forwarded message is analyzed and shown on the dashboard. Fully automated replies are part of our production WhatsApp rollout.',
     whatsappSteps: [
       'Save this number as a contact: +1 737 221 2163 (name it "AWAS").',
       'Send join twilio-trial once from WhatsApp.',
@@ -184,7 +184,7 @@ export const STRINGS = {
     ],
     telegramTip: '给长辈的提示：AWAS 聊天会保留在他们的 Telegram 列表中 — 一键打开，一个动作即可检查。',
     whatsappTitle: 'WhatsApp',
-    whatsappDesc: '消息接收已启用 — 自动回复将在黑客松后推出（试用账户限制）。',
+    whatsappDesc: '消息检查已启用 — 每条转发的消息都会被分析并显示在仪表板上。全自动回复将随我们的 WhatsApp 正式版一同推出。',
     whatsappSteps: [
       '将此号码保存为联系人：+1 737 221 2163（命名为 "AWAS"）。',
       '在 WhatsApp 中发送一次 join twilio-trial。',
