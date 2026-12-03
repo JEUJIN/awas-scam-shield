@@ -46,7 +46,7 @@ function App() {
 
   async function load() {
     try {
-      const res = await fetch('/api/messages?limit=50')
+      const res = await fetch('/api/messages?limit=8')
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       setMessages(await res.json())
       setError(null)
@@ -63,6 +63,7 @@ function App() {
   }, [])
 
   const total = messages.length
+  const history = messages.slice(0, 8) // latest 8 only
   const scams = messages.filter((m) => m.verdict === 'SCAM').length
   const suspicious = messages.filter((m) => m.verdict === 'SUSPICIOUS').length
 
@@ -200,17 +201,17 @@ function App() {
           </div>
         </section>
 
-        {/* Message history — at the bottom */}
+        {/* Message history — at the bottom, scrollable, latest 8 only */}
         <section>
           <h2 className="mb-3 text-xl font-bold text-slate-800">{t.historyTitle}</h2>
           <p className="mb-3 text-sm text-slate-500">{t.historySub}</p>
-          <div className="space-y-3">
+          <div className="max-h-[62rem] space-y-3 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-50/50 p-3">
             {total === 0 && !error && (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-lg text-slate-500">
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-lg text-slate-500">
                 {t.noMessages}
               </div>
             )}
-            {messages.map((msg) => (
+            {history.map((msg) => (
               <div key={msg.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-bold text-slate-800">{verdictLabel(msg.verdict)}</span>
