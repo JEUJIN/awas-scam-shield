@@ -21,6 +21,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": { "service": "awas-backend" } },
     { "source": "/webhook/(.*)", "destination": { "service": "awas-backend" } },
+    { "source": "/cron/(.*)", "destination": { "service": "awas-backend" } },
     { "source": "/health", "destination": { "service": "awas-backend" } },
     { "source": "/analyze", "destination": { "service": "awas-backend" } },
     { "source": "/admin/(.*)", "destination": { "service": "awas-backend" } },
