@@ -6,7 +6,9 @@ Built for the **ILMUcode: Jom Bina Hackathon** (YTL AI Labs) — *"Build Somethi
 
 **Built for my grandmother**, who receives scam messages every week: fake JPJ fines, fake bank suspension notices, fake "your grandson needs money urgently." She can't tell the difference. Existing anti-scam tools assume the elderly person will install an app and check messages themselves — they won't.
 
-**AWAS flips the model:** *grandma checks messages* → *family protects grandma.* Anyone in the family forwards the suspicious message; the AI brain judges it; the reply is written to be read aloud to an elderly person; and when it's dangerous, the family group gets alerted instantly so someone can call grandma before any money moves.
+**And here's the harder truth:** family presence doesn't solve it either. Family visits are occasional — scams arrive daily, into a phone that sits alone for most of the week. Even when family *is* beside her, modern scams are engineered to fool anyone — a cloned bank SMS or a polished job offer can deceive a 30-year-old as easily as a 70-year-old. Detection can't rely on a relative's hunch, and protection can't rely on a relative's presence.
+
+**AWAS flips the model:** *grandma checks messages* → *family protects grandma.* Anyone in the family forwards the suspicious message; the AI brain judges it; the reply is written to be read aloud to an elderly person; and when it's dangerous, the family group gets alerted instantly so someone can call grandma before any money moves. When family is present, AWAS becomes their authority — verifying suspicions with government-list evidence no hunch can match. When they're not — the dangerous hours — AWAS stands guard alone.
 
 **🌐 Live product:** https://awas-scam-shield.vercel.app
 

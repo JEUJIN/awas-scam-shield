@@ -24,7 +24,9 @@
 
 Elderly Malaysians (like my grandmother) receive scam messages daily across WhatsApp — fake JPJ fines, fake bank suspension notices, fake "your son is in trouble" messages. They cannot reliably distinguish scam from real, and existing tools require the elderly person themselves to install and check an app — which they won't do.
 
-**Product thesis:** Flip the model from *"grandma checks messages"* to *"family protects grandma."* Anyone in the family forwards a suspicious message or screenshot to a WhatsApp bot and gets a verdict in seconds — with an explanation written in simple Malay that can be read aloud to an elderly person. Every verdict is logged so the family can see the scam patterns targeting their loved ones.
+**The hidden gap — family presence is not protection.** Family visits are occasional; scams arrive daily, into a phone that sits alone most of the week. And even when family *is* present, modern scams are engineered to fool anyone — detection by a relative's hunch is unreliable, so verification must be authoritative. The unsupervised hours and the uncertain moments are precisely where protection is missing.
+
+**Product thesis:** Flip the model from *"grandma checks messages"* to *"family protects grandma."* Anyone in the family forwards a suspicious message or screenshot to a WhatsApp bot and gets a verdict in seconds — with an explanation written simply enough to be read aloud to an elderly person. Every verdict is logged so the family can see the scam patterns targeting their loved ones. AWAS covers the unsupervised hours (self-service forwarding when family is away) and the uncertain moments (authoritative verification even when family is present).
 
 **Hackathon fit:**
 - Real user (my grandmother) ✓
