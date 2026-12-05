@@ -183,9 +183,11 @@ async function callIlmu({ text, imageDataUrl, replyLang = 'en' }) {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${process.env.ILMU_API_KEY}`,
     },
-    // Hard cap: a long message must never hang the pipeline — on timeout the
-    // signal layer still produces a verdict and the family alert still fires.
-    signal: AbortSignal.timeout(Number(process.env.ILMU_TIMEOUT_MS ?? 25000)),
+    // Hard cap: Vercel hobby functions die at ~10s total, and long messages
+    // can take the AI 8s+. Capping the AI at 6s keeps the whole pipeline
+    // (analysis + family alert + reply) inside the window; on timeout the
+    // signal layer still produces a verdict and the alert still fires.
+    signal: AbortSignal.timeout(Number(process.env.ILMU_TIMEOUT_MS ?? 6000)),
     body: JSON.stringify({
       model: ILMU_MODEL,
       temperature: 0.1,
