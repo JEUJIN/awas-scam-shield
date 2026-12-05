@@ -2,6 +2,8 @@
 // Uses long polling (getUpdates) so it works without a public webhook URL,
 // ideal for local dev and the hackathon demo.
 import { Router } from 'express';
+import vercelFunctions from '@vercel/functions';
+const { after } = vercelFunctions;
 import { processIncomingMessage } from '../routes/analyze.js';
 import { formatWhatsAppReply } from '../lib/replies.js';
 import {
@@ -194,6 +196,8 @@ async function handleUpdate(token, update) {
   //   message checked IN a group      -> alert that group (if it's a family)
   //   message checked in private chat -> alert the linked family's group
   //   unlinked private chat           -> no alert (private checks stay private)
+  // The alert runs via after() so it still completes when the AI analysis
+  // has used most of the serverless function's execution window.
   if (result.risk_level === 'RED') {
     let alertChatId = null;
     if (isGroup) {
@@ -204,7 +208,7 @@ async function handleUpdate(token, update) {
       alertChatId = family?.group_chat_id ?? null;
     }
     if (alertChatId) {
-      await sendFamilyAlert(token, alertChatId, result, text);
+      after(() => sendFamilyAlert(token, alertChatId, result, text));
     }
   }
 }

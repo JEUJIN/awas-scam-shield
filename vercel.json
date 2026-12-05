@@ -5,7 +5,10 @@
       "root": "backend",
       "framework": "express",
       "entrypoint": "api/index.js",
-      "installCommand": "npm install"
+      "installCommand": "npm install",
+      "functions": {
+        "api/index.js": { "maxDuration": 60 }
+      }
     },
     "dashboard": {
       "root": "dashboard",

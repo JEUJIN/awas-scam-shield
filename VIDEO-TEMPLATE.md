@@ -1,8 +1,13 @@
-# 🎬 AWAS Demo Video Template — 2:00 (120 seconds)
+# 🎬 AWAS Demo Video Template — 2:00 (120 seconds) · REV 2
 
 > Submission requirement: live link + repo + this video + proof of usage.
 > Everything below is a complete shot-by-shot production guide. Follow it
 > top to bottom and the edit assembles itself.
+>
+> **REV 2 changes:** no dead waiting time in the family-alert demo (direct
+> cut with "⏱ seconds later" flash instead of "1 minute later"); Shot 2 is
+> now a storyboard of the grandma-home-alone scenario; Shot 6 expanded to
+> architecture + market feasibility.
 
 ---
 
@@ -22,25 +27,40 @@
 **Recording rules:**
 - One take per shot; use `node scripts/clear-history.js` between dashboard takes
 - Record everything 2× longer than needed — trimming is easy, retakes aren't
-- Do the phone shots LAST (after laptop shots) so the dashboard shows the message before the phone films it (edit trick, see Shot 4)
+- Record Shot 4's pieces SEPARATELY (send message → stop → start again on
+  the alert) — the edit stitches them seamlessly, no waiting on camera
 
 ---
 
-## SHOT 1 — THE PROBLEM (0:00 – 0:20) · 20s
+## TIMELINE OVERVIEW (REV 2)
+
+| Shot | Time | Length | Content |
+|---|---|---|---|
+| 1 | 0:00–0:15 | 15s | The problem |
+| 2 | 0:15–0:30 | 15s | The scenario storyboard (grandma home alone) |
+| 3 | 0:30–0:55 | 25s | Live demo 1: forward → verdict |
+| 4 | 0:55–1:10 | 15s | Live demo 2: family alert (no waiting) |
+| 5 | 1:10–1:25 | 15s | The platform montage |
+| 6 | 1:25–1:45 | 20s | Architecture + market feasibility |
+| 7 | 1:45–2:00 | 15s | Closing / CTA + silent logo |
+
+---
+
+## SHOT 1 — THE PROBLEM (0:00 – 0:15) · 15s
 
 **Goal:** make the judge feel the threat in the first 10 seconds.
 
 **Visuals (what's on screen):**
-1. (0:00–0:08) Your PHONE screen recording: a realistic scam message received
+1. (0:00–0:06) Your PHONE screen recording: a realistic scam message received
    on WhatsApp — fake JPJ fine or "anak darurat" bank text, full screen.
    Let it sit; maybe scroll slightly so it feels raw.
-2. (0:08–0:20) Cut to a dark title card or the scam message with a red
+2. (0:06–0:15) Cut to a dark title card or the scam message with a red
    vignette overlay + these text lines appearing one by one:
    - "RM 3.5 billion lost to scams in Malaysia"*
    - "Elderly citizens are the #1 target"
    - "Existing tools assume THEY will check. They won't."
 
-**Narration (read slowly, ~45 words):**
+**Narration (~40 words):**
 > "Every week, my grandmother receives messages like this. Fake fines.
 > Fake banks. Fake emergencies. Malaysia loses billions to scams every
 > year — and the elderly are the number one target. The problem was never
@@ -48,37 +68,55 @@
 
 **On-screen text (burned-in captions):**
 - 0:02 — "Every week."
-- 0:08 — "RM3.5B+ lost yearly to scams in Malaysia" *(verify number against a
+- 0:07 — "RM3.5B+ lost yearly to scams in Malaysia" *(verify number against a
   current public source before burning it in — cite on screen)*
-- 0:15 — "She will never install an anti-scam app."
+- 0:12 — "She will never install an anti-scam app."
 
 **Editor notes:** somber tone, no music yet. Slight zoom-in on the scam
 message (Ken Burns 5%) adds tension.
 
 ---
 
-## SHOT 2 — THE IDEA / SOLUTION STATEMENT (0:20 – 0:30) · 10s
+## SHOT 2 — THE SCENARIO: GRANDMA HOME ALONE (0:15 – 0:30) · 15s
 
-**Goal:** flip the model in one sentence — this is the thesis shot.
+**Goal:** the thesis shot — tell the exact story the product solves,
+step by step, before any UI appears. Three mini-cards (or one card with
+three beats appearing), on white/cream background matching the site.
 
-**Visuals:** Clean title card on white/cream background (matches the site):
+**Visuals — three beats appearing in sequence:**
 
 ```
-        AWAS — Anti-Scam Watch & Alert System
+BEAT 1 (0:15–0:20)
+   👵  Grandma is home ALONE.
+   An unknown number texts her:
+   "Your son is in hospital — send money now."
 
-   Grandma doesn't check messages.
-   THE FAMILY DOES.
-        ────────────────────
-   Forward → AI verdict → Family alert
+BEAT 2 (0:20–0:25)
+   👵 → 🤖  She doesn't understand it —
+   but she FORWARDS it to the AWAS bot.
+   (One tap. Nothing to install, nothing to learn.)
+
+BEAT 3 (0:25–0:30)
+   🚨 → 👨‍👩‍👧  The FAMILY gets the alert —
+   even if everyone is at work, across town, or overseas.
+   Verdict in seconds. Call made. Scam stopped.
 ```
 
-**Narration (~28 words):**
-> "So we built AWAS. Grandma doesn't check anything — the family does.
-> Anyone forwards a suspicious message, AI judges it in seconds, and the
-> whole family gets alerted before money leaves her account."
+**Narration (~45 words):**
+> "Picture this. Grandma is home alone. An unknown number texts her an
+> emergency. She doesn't check it, she doesn't install anything — she
+> just forwards the message to AWAS. In seconds, AI judges it, and the
+> whole family gets alerted — wherever they are. The family protects
+> grandma, automatically."
+
+**On-screen text:**
+- 0:16 — "Home alone. Unknown number."
+- 0:21 — "She forwards it. That's all she does."
+- 0:26 — "The family knows. Instantly."
 
 **Editor notes:** this is where the background music starts (soft, hopeful).
-Hold the card long enough to read (~6s minimum).
+Each beat holds ~4–5s. If time is tight in the edit, beat cards can overlap
+the first seconds of Shot 3 as a picture-in-picture.
 
 ---
 
@@ -89,7 +127,7 @@ Hold the card long enough to read (~6s minimum).
 **Visuals (laptop screen recording, dashboard open at
 awas-scam-shield.vercel.app):**
 1. (0:30–0:35) Quick establishing pan of the family dashboard — hero,
-   stats, cream panel. Move fast; details come later.
+   stats, panel. Move fast; details come later.
 2. (0:35–0:50) Switch to Telegram on screen (phone mirroring or Telegram
    Desktop): paste this message to the bot:
    ```
@@ -119,72 +157,77 @@ that's the product.
 
 ---
 
-## SHOT 4 — LIVE DEMO PART 2: THE FAMILY ALERT (0:55 – 1:20) · 25s
+## SHOT 4 — LIVE DEMO PART 2: THE FAMILY ALERT (0:55 – 1:10) · 15s
 
 **Goal:** the emotional peak — the family-group notification. This is the
-differentiator shot; give it the most care.
+differentiator shot; give it the most care. **No waiting on camera:** the
+reply really arrives in seconds, so the edit shows it as real-time.
 
-**Visuals:**
-1. (0:55–1:05) PHONE screen recording: the family Telegram group — the
-   scam message is sent, then the verdict reply lands, then…
-2. (1:05–1:15) The 🚨 FAMILY ALERT posts into the group. Ideally capture
+**Visuals (recorded as separate takes, stitched seamlessly):**
+1. (0:55–1:00) PHONE screen recording: the family Telegram group — the
+   scam message is being sent/forwarded.
+2. (1:00–1:03) FLASH CUT with a "⏱ seconds later" chip or a quick whoosh —
+   NOT "1 minute later" (the bot is faster than that; don't undersell it).
+3. (1:03–1:10) The 🚨 FAMILY ALERT posts into the group. Ideally capture
    the phone's push notification banner sliding in (record the lock
    screen moment if possible — it's the money shot).
-3. (1:15–1:20) Quick split screen or cut back to the laptop dashboard:
-   stats ticking ("scams caught" increments live).
 
-**Narration (~50 words):**
-> "But here's what makes AWAS different. The moment danger is detected,
-> the whole family knows. A real-time alert lands in the family group —
-> 'a dangerous scam has been flagged' — so anyone can call grandma before
-> she pays. The family protects grandma, automatically."
+**Narration (~40 words):**
+> "And here's what makes AWAS different. The moment danger is detected,
+> the whole family knows — a real-time alert lands in the family group
+> within seconds. So anyone can call grandma before she pays. The family
+> protects grandma, automatically."
 
 **On-screen text:**
-- 1:06 — "🚨 The whole family is alerted instantly"
-- 1:14 — "Someone calls grandma. Scam stopped."
+- 1:01 — "⏱ Seconds later"
+- 1:05 — "🚨 The whole family is alerted instantly"
+- 1:09 — "Someone calls grandma. Scam stopped."
 
 **Editor notes:** notification sound ON here (first sound effect in the
 video). Slight slow-mo or zoom on the alert banner if the recording
-allows.
+allows. Takes were recorded separately — cut tight so it feels live.
 
 ---
 
-## SHOT 5 — THE PLATFORM (1:20 – 1:40) · 20s
+## SHOT 5 — THE PLATFORM (1:10 – 1:25) · 15s
 
 **Goal:** show breadth — website, languages, multi-family — without
 losing pace.
 
-**Visuals (laptop, fast cuts every ~4s):**
-1. (1:20–1:24) Website: the checker ("Quick check — no bot needed"):
+**Visuals (laptop, fast cuts every ~3s):**
+1. (1:10–1:13) Website: the checker ("Quick check — no bot needed"):
    paste the gift-card scam → instant verdict.
-2. (1:24–1:28) Language toggle: 🇬🇧 EN → 🇲🇾 BM → whole site flips.
-3. (1:28–1:32) Dashboard history panel scrolling (contained panel).
-4. (1:32–1:36) Admin page: stats, per-user table, scams-per-day.
-5. (1:36–1:40) The setup card: "Family alerts — 3 steps."
+2. (1:13–1:16) Language toggle: 🇬🇧 EN → 🇲🇾 BM → whole site flips.
+3. (1:16–1:19) Dashboard history panel scrolling (contained panel).
+4. (1:19–1:22) Admin page: stats, per-user table, scams-per-day.
+5. (1:22–1:25) The setup card: "Family alerts — 3 steps."
 
-**Narration (~45 words):**
+**Narration (~40 words):**
 > "AWAS is a platform, not just a bot. Check messages on the website
 > without any bot at all. The entire product speaks Bahasa Malaysia,
 > English, and Chinese — one toggle, everywhere, even the AI replies.
-> And every family registers with their own code, so alerts stay private
-> to each family."
+> And every family registers with their own code, so alerts stay
+> private to each family."
 
 **On-screen text:**
-- 1:21 — "No bot? Check on the website"
-- 1:25 — "BM · EN · CN — one toggle"
-- 1:33 — "Each family. Own code. Own alerts."
+- 1:11 — "No bot? Check on the website"
+- 1:14 — "BM · EN · CN — one toggle"
+- 1:20 — "Each family. Own code. Own alerts."
 
 **Editor notes:** pace doubles here (quicker cuts). This section proves
-"platform" in 20 seconds.
+"platform" in 15 seconds.
 
 ---
 
-## SHOT 6 — ARCHITECTURE (1:40 – 1:50) · 10s
+## SHOT 6 — ARCHITECTURE + MARKET (1:25 – 1:45) · 20s
 
-**Goal:** one diagram, ten seconds, credibility. Judges see engineering.
+**Goal:** two things in twenty seconds — engineering credibility, then
+business credibility. One diagram, then one market card.
 
-**Visuals:** Animated architecture diagram (can be a static image with
-progressive highlights):
+**Visuals:**
+
+**Part A (1:25–1:35) — Architecture diagram** (static image with
+progressive highlights as narration mentions each layer):
 
 ```
    WhatsApp ─┐                                ┌─ Dashboard (BM/EN/CN)
@@ -195,18 +238,42 @@ progressive highlights):
              └→ Evidence log (Neon Postgres)
 ```
 
-**Narration (~30 words):**
+**Part B (1:35–1:45) — Market card** (white/cream, big numbers, appears
+beat by beat):
+
+```
+   WHY NOW — THE MARKET
+
+   👵  ~3.5M Malaysians aged 65+ and growing (aging nation)
+   💸  RM3.5B+ lost to scams yearly — elderly are the #1 target
+   📱  90%+ of seniors already use WhatsApp —
+       protection arrives where they already are
+   💰  Built on free tiers — RM0 to run, scales to every family
+```
+
+*(Verify the 65+ population and WhatsApp figures against a current
+public source (DOSM / MCMC) before burning them in — cite on screen.)*
+
+**Narration (~60 words):**
 > "Under the hood: official government scam lists, pattern analysis, and
 > ILMU-GLM-5.3 — merged conservatively, so AI is the only voice that can
-> ever call a message safe. Built entirely on free tiers."
+> ever call a message safe. And the market is now: millions of ageing
+> Malaysians, billions lost every year, and seniors who already live on
+> WhatsApp. AWAS meets them there — and costs almost nothing to run."
 
-**Editor notes:** highlight each layer as narration mentions it. The
-phrase "only path to safe" on screen as bold text — it's the design
-philosophy in four words.
+**On-screen text:**
+- 1:26 — highlight each engine layer as mentioned
+- 1:31 — "**Only AI can say SAFE** — conservative by design"
+- 1:36 — "Millions of seniors. Billions lost. One toggle."
+- 1:42 — "Free-tier deploy: RM0"
+
+**Editor notes:** architecture highlights first, then a clean cut to the
+market card. "Only path to safe" as bold text — it's the design
+philosophy in four words. Market numbers cite their source in small text.
 
 ---
 
-## SHOT 7 — CLOSING / CTA (1:50 – 2:00) · 10s
+## SHOT 7 — CLOSING / CTA (1:45 – 2:00) · 15s
 
 **Goal:** land the story and the ask.
 
@@ -228,7 +295,7 @@ AWAS verdict sticker (🟢/🔴). Then final card:
 > deserve protection that comes to them. AWAS. Let the family protect
 > its own."
 
-**Editor notes:** music resolves. Last 2 seconds: silent logo card (clean
+**Editor notes:** music resolves. Last 2–3 seconds: silent logo card (clean
 end for looping/judges pausing).
 
 ---
@@ -255,7 +322,7 @@ end for looping/judges pausing).
 
 ## PRE-FLIGHT BEFORE EXPORT
 
-- ☐ Verify the RM figure/citation is current
+- ☐ Verify the RM figure, senior-population and WhatsApp stats + citations
 - ☐ Every product shot uses the PRODUCTION URL (not localhost)
 - ☐ History cleared before dashboard takes; stats show real usage numbers
 - ☐ Video ≤ 2:00 total
@@ -270,8 +337,8 @@ end for looping/judges pausing).
 | Shot | Capture | Tool |
 |---|---|---|
 | 1 (phone scam) | You | Phone screen-record |
-| 2 (title card) | ILMUcode can generate image | Any editor / Canva |
+| 2 (scenario storyboard) | ILMUcode can generate images | Any editor / Canva |
 | 3, 5, 6 (laptop) | ILMUcode — automated browser recording of the live site | Browser recording feature |
-| 4 (phone group alert) | You | Phone screen-record |
+| 4 (phone group alert) | You | Phone screen-record (separate takes) |
 | Assembly + titles + export | ILMUcode (needs ffmpeg install) or you in CapCut | ffmpeg / CapCut |
 | Voiceover | You (reads the script) | Phone mic / any recorder |
