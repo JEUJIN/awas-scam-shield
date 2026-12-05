@@ -183,9 +183,13 @@ async function callIlmu({ text, imageDataUrl, replyLang = 'en' }) {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${process.env.ILMU_API_KEY}`,
     },
+    // Hard cap: a long message must never hang the pipeline — on timeout the
+    // signal layer still produces a verdict and the family alert still fires.
+    signal: AbortSignal.timeout(Number(process.env.ILMU_TIMEOUT_MS ?? 25000)),
     body: JSON.stringify({
       model: ILMU_MODEL,
       temperature: 0.1,
+      max_tokens: 600,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: system },

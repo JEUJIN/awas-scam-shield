@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { analyzeMessage } from '../lib/brain.js';
+import { detectSignals } from '../lib/signals.js';
 import { insertMessage, updateVerdict, getSetting, setSetting } from '../lib/db.js';
 import { fetchImageAsDataUrl } from '../lib/media.js';
 
@@ -76,13 +77,25 @@ export async function processIncomingMessage({ platform, sender, text, imageData
     result = await analyzeMessage({ text, imageDataUrl, replyLang: effectiveLang });
   } catch (err) {
     console.error('analysis failed for message', id, err.message);
+    // AI unavailable/timed out: fall back to the pattern-signal layer so an
+    // obvious scam still gets flagged RED (family alert path stays alive)
+    // instead of collapsing every long message to YELLOW.
+    const { signals } = detectSignals(text ?? '', effectiveLang);
+    const strongCount = signals.filter((s) => s.strength === 'strong').length;
+    const signalScore = strongCount * 2 + (signals.length - strongCount);
+    const scammy = signalScore >= 3;
     result = {
-      verdict: 'UNCLEAR',
-      risk_level: 'YELLOW',
+      verdict: scammy ? 'SCAM' : 'UNCLEAR',
+      risk_level: scammy ? 'RED' : 'YELLOW',
       scam_type: null,
-      confidence: 0.3,
-      explanation: 'Sorry, AWAS could not check this message right now.',
-      advice: 'Do not pay anything yet. Check with your family.',
+      confidence: scammy ? 0.7 : 0.3,
+      explanation: scammy
+        ? 'The AI was slow for this long message, but classic scam patterns were detected, so AWAS is flagging it as dangerous.'
+        : 'Sorry, AWAS could not fully check this long message right now.',
+      advice: scammy
+        ? 'Do not pay or click anything. Verify with your family or the official source directly.'
+        : 'Do not pay anything yet. Check with your family.',
+      evidence: signals.map((s) => s.reason),
     };
   }
 
