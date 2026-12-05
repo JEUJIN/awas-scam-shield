@@ -2,8 +2,6 @@
 // Uses long polling (getUpdates) so it works without a public webhook URL,
 // ideal for local dev and the hackathon demo.
 import { Router } from 'express';
-import vercelFunctions from '@vercel/functions';
-const { after } = vercelFunctions;
 import { processIncomingMessage } from '../routes/analyze.js';
 import { formatWhatsAppReply } from '../lib/replies.js';
 import {
@@ -190,14 +188,12 @@ async function handleUpdate(token, update) {
     imageDataUrl,
   });
 
-  await sendMessage(token, chatId, formatWhatsAppReply(result));
-
   // Family alert routing (per family, fully isolated):
   //   message checked IN a group      -> alert that group (if it's a family)
   //   message checked in private chat -> alert the linked family's group
   //   unlinked private chat           -> no alert (private checks stay private)
-  // The alert runs via after() so it still completes when the AI analysis
-  // has used most of the serverless function's execution window.
+  // The alert is sent BEFORE the verdict reply: on short-lived serverless
+  // functions the reply must not be allowed to preempt the alert.
   if (result.risk_level === 'RED') {
     let alertChatId = null;
     if (isGroup) {
@@ -208,12 +204,19 @@ async function handleUpdate(token, update) {
       alertChatId = family?.group_chat_id ?? null;
     }
     if (alertChatId) {
-      after(() => sendFamilyAlert(token, alertChatId, result, text));
+      const alertSent = await sendFamilyAlert(token, alertChatId, result, text);
+      if (!alertSent) {
+        // never swallow the alert: retry once synchronously
+        await sendFamilyAlert(token, alertChatId, result, text);
+      }
     }
   }
+
+  await sendMessage(token, chatId, formatWhatsAppReply(result));
 }
 
-// Send the alert to ONE family group (isolated per family)
+// Send the alert to ONE family group (isolated per family).
+// Returns true when Telegram accepted the message.
 async function sendFamilyAlert(token, alertChatId, result, content) {
   const lang = await getSetting('language', 'en');
   const alertText = (ALERT_I18N[lang] ?? ALERT_I18N.en)(content ?? '(screenshot)');
@@ -223,10 +226,15 @@ async function sendFamilyAlert(token, alertChatId, result, content) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: alertChatId, text: alertText }),
     });
-    if (res.ok) console.log(`family alert sent to chat ${alertChatId}`);
-    else console.error('family alert send failed:', res.status, (await res.text()).slice(0, 150));
+    if (res.ok) {
+      console.log(`family alert sent to chat ${alertChatId}`);
+      return true;
+    }
+    console.error('family alert send failed:', res.status, (await res.text()).slice(0, 150));
+    return false;
   } catch (err) {
     console.error('family alert failed:', err.message);
+    return false;
   }
 }
 
