@@ -216,14 +216,17 @@ async function handleUpdate(token, update) {
     }
   }
 
-  await sendMessage(token, chatId, formatWhatsAppReply(result));
+  const verdictReply = formatWhatsAppReply(result);
+  await sendMessage(token, chatId, sanitizeForTelegram(verdictReply));
 }
 
 // Send the alert to ONE family group (isolated per family).
 // Returns true when Telegram accepted the message.
 async function sendFamilyAlert(token, alertChatId, result, content) {
   const lang = await getSetting('language', 'en');
-  const alertText = (ALERT_I18N[lang] ?? ALERT_I18N.en)(content ?? '(screenshot)');
+  const alertText = sanitizeForTelegram(
+    (ALERT_I18N[lang] ?? ALERT_I18N.en)(content ?? '(screenshot)')
+  );
   try {
     const res = await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
       method: 'POST',
@@ -240,6 +243,22 @@ async function sendFamilyAlert(token, alertChatId, result, content) {
     console.error('family alert failed:', err.message);
     return false;
   }
+}
+
+// Telegram rejects text containing lone surrogates or invalid UTF-8
+// sequences (e.g. unusual unicode in forwarded scam text) with
+// 400 "strings must be encoded in UTF-8" — which silently killed family
+// alerts for those messages. Strip anything that isn't valid,
+// encodable unicode before sending.
+function sanitizeForTelegram(s) {
+  let out = '';
+  for (const ch of s) {
+    const cp = ch.codePointAt(0);
+    if (cp >= 0xd800 && cp <= 0xdfff) continue; // lone surrogates
+    out += ch;
+  }
+  // Belt-and-braces: re-encode through a UTF-8 round trip
+  return Buffer.from(out, 'utf8').toString('utf8');
 }
 
 // Security check: is the private-chat user a member of the family's group?
