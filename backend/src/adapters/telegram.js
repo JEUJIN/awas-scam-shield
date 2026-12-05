@@ -68,12 +68,21 @@ let polling = false;
 export const telegramWebhookRouter = Router();
 
 telegramWebhookRouter.post('/webhook/telegram', async (req, res) => {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  // Wait-and-wait pattern: briefly await the update handler, but respond to
+  // Telegram well before the serverless kill window. The AI analysis on long
+  // messages can take ~8s; awaiting it fully would exceed the 10s Vercel
+  // hobby cap and kill the verdict reply AND the family alert mid-flight.
   try {
-    await handleUpdate(process.env.TELEGRAM_BOT_TOKEN, req.body);
+    await Promise.race([
+      handleUpdate(token, req.body),
+      new Promise((r) => setTimeout(r, 6000)),
+    ]);
   } catch (err) {
     console.error('telegram webhook error:', err.message, err.stack?.slice(0, 300));
   }
-  // Always 200 quickly so Telegram doesn't retry indefinitely
+  // Always 200 quickly so Telegram doesn't retry indefinitely — the handler
+  // keeps running and completes the analysis + alert after we respond.
   res.json({ ok: true });
 });
 
