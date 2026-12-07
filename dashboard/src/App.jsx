@@ -129,11 +129,23 @@ function App() {
         {/* Family alerts setup */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-xl font-bold text-slate-800">{t.alertsTitle}</h2>
-          <p className="mt-2 text-base text-slate-600">{t.alertsDesc}</p>
-          <ol className="mt-3 list-decimal list-inside space-y-1.5 text-lg text-slate-700">
-            {t.alertsSteps.map((s, i) => <li key={i}>{s}</li>)}
-          </ol>
-          <p className="mt-2 text-sm text-slate-500">{t.alertsNote}</p>
+          <div className="flex flex-col sm:flex-row gap-5">
+            <div className="flex-1">
+              <p className="mt-2 text-base text-slate-600">{t.alertsDesc}</p>
+              <ol className="mt-3 list-decimal list-inside space-y-1.5 text-lg text-slate-700">
+                {t.alertsSteps.map((s, i) => <li key={i}>{s}</li>)}
+              </ol>
+              <p className="mt-2 text-sm text-slate-500">{t.alertsNote}</p>
+            </div>
+            <figure className="flex flex-col items-center justify-center sm:w-56 shrink-0">
+              <img src="/bot-qr.jpg" alt="AWAS Telegram bot QR code" loading="lazy"
+                   className="w-48 rounded-xl border border-slate-200" />
+              <figcaption className="mt-2 text-sm text-slate-500 text-center">
+                {t.qrCaption}<br />
+                <a href="https://t.me/awas_scam_checker_bot" className="font-semibold text-slate-700 underline">@awas_scam_checker_bot</a>
+              </figcaption>
+            </figure>
+          </div>
         </section>
 
         {/* One-gesture how-to */}
