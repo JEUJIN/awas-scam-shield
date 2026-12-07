@@ -68,7 +68,7 @@ export const STRINGS = {
     alertsSteps: [
       'Cipta (atau buka) kumpulan Telegram keluarga anda dan tambah bot AWAS (@awas_scam_checker_bot).',
       'Dalam kumpulan, taip /register — AWAS akan balas dengan kod keluarga anda (cth. FAM-7K2X).',
-      'Setiap ahli keluarga buka sembang peribadi dengan AWAS dan taip /link FAM-7K2X — siap!',
+      'Buka sembang peribadi dengan AWAS pada telefon warga emas anda dan taip /link FAM-7K2X — siap! Warga emas tak perlu konfigurasi apa-apa; mereka hanya perlu teruskan mesej.',
     ],
     alertsNote: 'Setiap keluarga ada kod dan kumpulan sendiri — keluarga tidak akan melihat amaran keluarga lain. /unlink hentikan amaran bila-bila masa. Hanya amaran BERBAHAYA (merah) dihantar — tiada spam.',
     historyTitle: 'Sejarah mesej',
@@ -135,7 +135,7 @@ export const STRINGS = {
     alertsSteps: [
       'Create (or open) your family Telegram group and add the AWAS bot (@awas_scam_checker_bot).',
       'In the group, type /register — AWAS replies with your family code (e.g. FAM-7K2X).',
-      'Each family member opens a private chat with AWAS and types /link FAM-7K2X — done!',
+      'On your elder\'s phone, open a private chat with AWAS and type /link FAM-7K2X — done! The elderly never configure anything; they just forward messages.',
     ],
     alertsNote: 'Each family has its own code and group — families never see each other\'s alerts. /unlink stops alerts anytime. Only DANGEROUS (red) alerts are sent — no spam.',
     historyTitle: 'Message history',
@@ -202,7 +202,7 @@ export const STRINGS = {
     alertsSteps: [
       '创建（或打开）您的家庭 Telegram 群组，并添加 AWAS 机器人（@awas_scam_checker_bot）。',
       '在群组中输入 /register — AWAS 会回复您的家庭代码（例如 FAM-7K2X）。',
-      '每位家庭成员在与 AWAS 的私聊中输入 /link FAM-7K2X — 完成！',
+      '在您长辈的手机上，与 AWAS 打开私聊并输入 /link FAM-7K2X — 完成！长辈无需配置任何东西，只需转发消息。',
     ],
     alertsNote: '每个家庭拥有自己的代码和群组 — 家庭之间互不干扰。随时输入 /unlink 停止警报。只发送危险（红色）警报 — 不发送垃圾信息。',
     historyTitle: '消息历史',
